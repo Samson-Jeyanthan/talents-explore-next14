@@ -62,6 +62,10 @@ const CreditTagInput = ({
     setAddedCredits(updatedCredits);
   };
 
+  const handleTaggedUserDelete = (index: number) => {
+    setTaggedUsers((current) => current.filter((_, i) => i !== index));
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <ToolTip
@@ -80,10 +84,14 @@ const CreditTagInput = ({
               <div className="flex w-full justify-between font-medium text-light-900">
                 {credit.creditTitle}
 
-                <MdClose
+                <button
+                  type="button"
+                  aria-label={`Remove credit: ${credit.creditTitle || "Untitled"}`}
                   onClick={() => handleCreditsDelete(index)}
                   className="size-4 cursor-pointer text-light-500 hover:text-light-900"
-                />
+                >
+                  <MdClose aria-hidden="true" />
+                </button>
               </div>
               <div className="flex w-full flex-col items-start gap-2">
                 {credit.peopleTag.length > 0 &&
@@ -133,9 +141,14 @@ const CreditTagInput = ({
                   {user.firstName}&nbsp;{user.lastName}
                 </p>
               </div>
-              <span className="cursor-pointer text-light-500 hover:text-light-900">
-                <MdClose onClick={() => handleCreditsDelete(index)} />
-              </span>
+              <button
+                type="button"
+                aria-label={`Remove ${[user.firstName, user.lastName].filter(Boolean).join(" ")} from draft credit`}
+                className="cursor-pointer text-light-500 hover:text-light-900"
+                onClick={() => handleTaggedUserDelete(index)}
+              >
+                <MdClose aria-hidden="true" />
+              </button>
             </div>
           ))}
         </div>
