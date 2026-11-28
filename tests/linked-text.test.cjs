@@ -156,6 +156,7 @@ test("collaboration descriptions link externally without nesting anchors or remo
       React.createElement("a", props, children),
     "next/image": () => null,
     "@/components/others/UserProfileImg": () => null,
+    "@/components/buttons/ShareCollaborationButton": () => null,
   }).default;
   const html = renderToStaticMarkup(
     React.createElement(Card, {

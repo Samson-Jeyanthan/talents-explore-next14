@@ -1,8 +1,9 @@
-// Profile shares use the same conversation picker and editable draft as posts.
+// Profiles and collaborations reuse the post conversation picker and draft.
 export type SharedPost = {
   id: string;
   title: string;
   profileUsername?: string;
+  kind?: "collaboration";
 };
 type PostShareData = { title: string; url: string };
 type ShareBrowser = {
@@ -14,6 +15,22 @@ type ShareBrowser = {
 export function readSharedPost(
   params: Record<string, string | string[] | undefined>,
 ): SharedPost | undefined {
+  if (params.shareCollaboration !== undefined) {
+    if (
+      typeof params.shareCollaboration !== "string" ||
+      !/^[a-f\d]{24}$/i.test(params.shareCollaboration)
+    )
+      return;
+    return {
+      id: params.shareCollaboration,
+      kind: "collaboration",
+      title:
+        typeof params.shareTitle === "string"
+          ? params.shareTitle.trim().slice(0, 300) ||
+            "Talents Explore collaboration"
+          : "Talents Explore collaboration",
+    };
+  }
   if (params.shareProfile !== undefined) {
     if (
       typeof params.shareProfile !== "string" ||
@@ -43,6 +60,11 @@ export function readSharedPost(
 }
 
 export function postShareParams(post: SharedPost) {
+  if (post.kind === "collaboration")
+    return new URLSearchParams({
+      shareCollaboration: post.id,
+      shareTitle: post.title,
+    }).toString();
   if (post.profileUsername !== undefined)
     return new URLSearchParams({
       shareProfile: post.id,
@@ -69,8 +91,12 @@ export function getPostShareData(origin: string, post: SharedPost) {
     };
   }
   return {
-    title: post.title.trim().slice(0, 300) || "Talents Explore post",
-    url: `${base.origin}/post/${post.id}`,
+    title:
+      post.title.trim().slice(0, 300) ||
+      (post.kind === "collaboration"
+        ? "Talents Explore collaboration"
+        : "Talents Explore post"),
+    url: `${base.origin}/${post.kind === "collaboration" ? "collaboration" : "post"}/${post.id}`,
   };
 }
 
@@ -135,5 +161,6 @@ export function removeShareParams(href: string) {
   url.searchParams.delete("shareTitle");
   url.searchParams.delete("shareProfile");
   url.searchParams.delete("shareUsername");
+  url.searchParams.delete("shareCollaboration");
   return `${url.pathname}${url.search}${url.hash}`;
 }

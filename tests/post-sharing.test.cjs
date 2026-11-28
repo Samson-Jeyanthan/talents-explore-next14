@@ -231,7 +231,11 @@ test("profile sharing preserves the canonical profile route through chat selecti
   assert.equal(sharing.readSharedPost({ shareProfile: [post.id], shareUsername: "qa" }), undefined);
 });
 
-test("profile share dialog copies and natively shares the profile URL and hands it to TE chat", async () => {
+test("profile and collaboration share dialogs copy, share natively and hand the correct URL to TE chat", async () => {
+  for (const collaboration of [false, true]) {
+  const kind = collaboration ? "collaboration" : "profile";
+  const kindLabel = collaboration ? "Collaboration" : "Profile";
+  const expectedUrl = `https://example.com/${collaboration ? "collaboration" : "profile/qa.user"}/${post.id}`;
   const cells = [], copied = [], native = [], messages = [];
   let cursor = 0;
   const Component = load("components/buttons/SharePostButton.tsx", {
@@ -250,21 +254,71 @@ test("profile share dialog copies and natively shares the profile URL and hands 
     window: { location: { origin: "https://example.com" } },
     navigator: { clipboard: { writeText: async text => copied.push(text) }, share: async data => native.push(data) },
   }).default;
-  const render = () => { cursor = 0; return Component({ postId: post.id, profileUsername: "qa.user", label: "Share profile" }); };
+  const render = () => { cursor = 0; return Component({ postId: post.id, ...(collaboration ? { contentType: "collaboration", title: "QA collaboration" } : { profileUsername: "qa.user" }), label: `Share ${kind}` }); };
   const all = n => !n || typeof n !== "object" ? [] : Array.isArray(n) ? n.flatMap(all) : [n, ...all(n.props?.children)];
   render().props.onOpenChange(true);
   let tree = render();
-  assert.ok(all(tree).some(n => n.props?.["aria-label"] === "Share profile"));
-  assert.equal(all(tree).find(n => n.type === "input").props.value, `https://example.com/profile/qa.user/${post.id}`);
+  assert.ok(all(tree).some(n => n.props?.["aria-label"] === `Share ${kind}`));
+  assert.equal(all(tree).find(n => n.type === "input").props.value, expectedUrl);
   const link = all(tree).find(n => n.type === "a").props.href;
-  assert.equal(sharing.readSharedPost(Object.fromEntries(new URL(link, "https://example.com").searchParams)).profileUsername, "qa.user");
+  const parsed = sharing.readSharedPost(Object.fromEntries(new URL(link, "https://example.com").searchParams));
+  assert.equal(parsed.id, post.id);
+  assert.equal(parsed.kind, collaboration ? "collaboration" : undefined);
   await all(tree).find(n => n.type === "button" && n.props.className === "shad-button_primary").props.onClick();
-  assert.deepEqual(copied, [`https://example.com/profile/qa.user/${post.id}`]);
-  assert.equal(messages[0], "Profile link copied");
+  assert.deepEqual(copied, [expectedUrl]);
+  assert.equal(messages[0], `${kindLabel} link copied`);
   tree = render();
   await all(tree).find(n => n.type === "button" && n.props.className === "shad-button_secondary justify-start" && !n.props.asChild).props.onClick();
   assert.equal(native[0].url, copied[0]);
-  assert.equal(native[0].title, "@qa.user");
+  assert.equal(native[0].title, collaboration ? "QA collaboration" : "@qa.user");
+  }
+});
+
+test("collaboration sharing validates identifiers and preserves its route and draft through chat", async () => {
+  const collaboration = { id: post.id, title: "QA collaboration & roles", kind: "collaboration" };
+  const params = sharing.postShareParams(collaboration);
+  const parsed = sharing.readSharedPost(Object.fromEntries(new URLSearchParams(params)));
+  assert.equal(parsed.kind, "collaboration");
+  assert.equal(parsed.title, collaboration.title);
+  assert.equal(sharing.getPostShareData("http://localhost:3000/collaboration", parsed).url, `http://localhost:3000/collaboration/${post.id}`);
+  assert.equal(sharing.readSharedPost({ shareCollaboration: "../../home" }), undefined);
+  assert.equal(sharing.readSharedPost({ shareCollaboration: [post.id] }), undefined);
+  const h = composerHarness(parsed);
+  h.render(); h.effects.forEach(effect => effect());
+  const input = find(h.render(), "textarea");
+  assert.equal(input.props.value, `${collaboration.title}\nhttps://example.com/collaboration/${post.id}`);
+  assert.equal(h.history[0][2], "/chat/room?type=chat");
+  assert.equal(h.sends.length, 0);
+  input.props.onChange({ target: { value: "Review this collaboration" } });
+  await h.render().props.onSubmit({ preventDefault() {} });
+  assert.equal(h.sends[0].content, "Review this collaboration");
+});
+
+test("collaboration cards expose sharing outside the detail anchor and above its click area", () => {
+  const React = require("react"), { renderToStaticMarkup } = require("react-dom/server");
+  let request;
+  const Share = load("components/buttons/ShareCollaborationButton.tsx", {
+    "react/jsx-runtime": require("react/jsx-runtime"),
+    "./SharePostButton": props => { request = props; return React.createElement("button", { className: props.className, "aria-label": "Share collaboration" }, props.label); },
+  }).default;
+  const Card = load("components/widgets/collaboration/CollaborationCard.tsx", {
+    "react/jsx-runtime": require("react/jsx-runtime"),
+    "next/link": ({ children, ...props }) => React.createElement("a", props, children),
+    "next/image": () => null, "@/components/others/UserProfileImg": () => null,
+    "@/components/others/LinkedText": () => null,
+    "@/components/buttons/ShareCollaborationButton": Share,
+  }).default;
+  const html = renderToStaticMarkup(React.createElement(Card, { collaboration: { collaboration: { _id: post.id, title: "QA collaboration" } } }));
+  assert.equal(request.contentType, "collaboration");
+  assert.equal(request.postId, post.id);
+  assert.ok(html.includes('aria-label="Share collaboration"'));
+  assert.ok(request.className.includes("z-10"));
+  const stack = [];
+  for (const tag of html.matchAll(/<(\/?)(a|button)\b[^>]*>/g)) {
+    if (tag[1]) assert.equal(stack.pop(), tag[2]);
+    else { assert.equal(stack.includes("a"), false); stack.push(tag[2]); }
+  }
+  assert.equal(stack.length, 0);
 });
 
 test("only talent headers expose profile sharing for owners, visitors and signed-out viewers", () => {
@@ -437,7 +491,7 @@ test("share prefill preserves an existing draft and ordinary chat starts empty",
 });
 
 test("choosing a direct or group conversation preserves the shared post and special-character title", () => {
-  for (const content of [post, { id: post.id, title: "@qa.user", profileUsername: "qa.user" }]) {
+  for (const content of [post, { id: post.id, title: "@qa.user", profileUsername: "qa.user" }, { id: post.id, title: "QA collaboration", kind: "collaboration" }]) {
   for (const tab of ["chat", "group"]) {
     const dashboard = load("components/widgets/chat/ChatDashboard.tsx", {
       react: {
@@ -493,6 +547,7 @@ test("choosing a direct or group conversation preserves the shared post and spec
     assert.equal(parsed.id, content.id);
     assert.equal(parsed.title, content.title);
     assert.equal(parsed.profileUsername, content.profileUsername);
+    assert.equal(parsed.kind, content.kind);
     assert(links.includes("/chat"));
   }
   }

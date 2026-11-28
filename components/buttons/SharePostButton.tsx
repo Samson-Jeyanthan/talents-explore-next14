@@ -30,6 +30,7 @@ export default function SharePostButton({
   size = "18px",
   label,
   profileUsername,
+  contentType = "post",
 }: {
   postId: string;
   title?: string;
@@ -37,8 +38,12 @@ export default function SharePostButton({
   size?: string;
   label?: string;
   profileUsername?: string;
+  contentType?: "post" | "collaboration";
 }) {
-  const kind = profileUsername !== undefined ? "profile" : "post";
+  const kind = profileUsername !== undefined ? "profile" : contentType;
+  const kindLabel = kind.charAt(0).toUpperCase() + kind.slice(1);
+  const shareKind =
+    contentType === "collaboration" ? ("collaboration" as const) : undefined;
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ title: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,6 +58,7 @@ export default function SharePostButton({
             id: postId,
             title,
             profileUsername,
+            kind: shareKind,
           }),
         );
       } catch {
@@ -72,8 +78,7 @@ export default function SharePostButton({
       const result = native
         ? await sharePostLink(data, navigator)
         : await copyPostLink(data.url, navigator);
-      if (result === "copied")
-        toast.success(`${kind === "profile" ? "Profile" : "Post"} link copied`);
+      if (result === "copied") toast.success(`${kindLabel} link copied`);
       if (result === "manual") {
         setManual(true);
         input.current?.focus();
@@ -123,7 +128,7 @@ export default function SharePostButton({
         {data && (
           <Button asChild className="shad-button_secondary justify-start">
             <Link
-              href={`/chat?${postShareParams({ id: postId, title: data.title, profileUsername })}`}
+              href={`/chat?${postShareParams({ id: postId, title: data.title, profileUsername, kind: shareKind })}`}
               onClick={() => setOpen(false)}
             >
               <MessageSquare className="size-4" />
@@ -144,11 +149,11 @@ export default function SharePostButton({
           className="text-xs text-light-700"
           htmlFor={`share-${kind}-link-${postId}`}
         >
-          {kind === "profile" ? "Profile" : "Post"} link
+          {kindLabel} link
         </label>
         <Input
           id={`share-${kind}-link-${postId}`}
-          aria-label={`${kind === "profile" ? "Profile" : "Post"} link`}
+          aria-label={`${kindLabel} link`}
           ref={input}
           value={data?.url || ""}
           readOnly

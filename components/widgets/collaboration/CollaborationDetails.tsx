@@ -22,7 +22,6 @@ import { format } from "date-fns";
 import {
   Calendar,
   ClipboardList,
-  Copy,
   FileText,
   MapPin,
   MessageSquare,
@@ -44,6 +43,7 @@ import {
 import { toast } from "sonner";
 import Image from "next/image";
 import ReportDialog from "@/components/modals/ReportDialog";
+import ShareCollaborationButton from "@/components/buttons/ShareCollaborationButton";
 
 type Props = {
   collaborationId: string;
@@ -129,17 +129,6 @@ function CollaborationDetails({
       },
     );
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/collaboration/${collaborationId}`,
-      );
-      toast.success("Collaboration link copied");
-    } catch {
-      toast.error("Could not copy collaboration link");
-    }
-  };
-
   const handleInviteResponse = (role: any, action: "ACCEPT" | "DECLINE") =>
     write.run(
       () =>
@@ -208,14 +197,10 @@ function CollaborationDetails({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                className="rounded-full bg-dark-200 text-light-900 hover:bg-dark-300"
-                onClick={handleCopyLink}
-              >
-                <Copy className="mr-2 size-4" />
-                Copy Link
-              </Button>
+              <ShareCollaborationButton
+                collaborationId={collaborationId}
+                title={collaboration?.title || "Untitled collaboration"}
+              />
               {!isOwner && currentUser?._id && (
                 <Button
                   type="button"

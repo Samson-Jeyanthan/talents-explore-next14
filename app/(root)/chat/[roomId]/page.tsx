@@ -17,6 +17,7 @@ type Props = {
   searchParams: {
     type?: "chat" | "request" | "group";
     sharePost?: string;
+    shareCollaboration?: string;
     shareProfile?: string;
     shareUsername?: string;
     shareTitle?: string;

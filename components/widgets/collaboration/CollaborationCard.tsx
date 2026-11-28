@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import LinkedText from "@/components/others/LinkedText";
+import ShareCollaborationButton from "@/components/buttons/ShareCollaborationButton";
 
 function getDurationLabel(item: any) {
   const collaboration = item?.collaboration || item || {};
@@ -64,6 +65,8 @@ function CollaborationCard({ collaboration }: { collaboration: any }) {
   const hasPoster = !!source || poster?.mediaType === "video";
   const showImage = !!posterUrl && failedImage !== posterUrl;
   const title = collaborationInfo?.title || "Untitled collaboration";
+  const collaborationId =
+    collaborationInfo?._id || collaborationInfo?.id || collaboration?._id || "";
 
   return (
     <article className="group relative block min-w-0 overflow-hidden rounded-3xl border border-dark-400/50 bg-dark-250 shadow-sm transition duration-200 focus-within:ring-2 focus-within:ring-primary-500 hover:border-primary-500/40 hover:shadow-md">
@@ -123,7 +126,7 @@ function CollaborationCard({ collaboration }: { collaboration: any }) {
           </div>
           <h3 className="mt-4 break-words text-xl font-semibold leading-snug text-light-900 transition-colors group-hover:text-primary-500">
             <Link
-              href={`/collaboration/${collaborationInfo?._id || collaborationInfo?.id || collaboration?._id || ""}`}
+              href={`/collaboration/${collaborationId}`}
               aria-label={`View collaboration: ${title}`}
               className="after:absolute after:inset-0 after:rounded-3xl focus-visible:outline-none"
             >
@@ -172,21 +175,29 @@ function CollaborationCard({ collaboration }: { collaboration: any }) {
                 </span>
               ) : null}
             </div>
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary-500">
-              View details{" "}
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="size-4 transition-transform group-hover:translate-x-0.5"
-              >
-                <path d="M7 17 17 7M7 7h10v10" />
-              </svg>
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {collaborationId && (
+                <ShareCollaborationButton
+                  collaborationId={collaborationId}
+                  title={title}
+                />
+              )}
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary-500">
+                View details{" "}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                >
+                  <path d="M7 17 17 7M7 7h10v10" />
+                </svg>
+              </span>
+            </div>
           </div>
         </div>
       </div>
