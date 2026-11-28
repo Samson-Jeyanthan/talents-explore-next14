@@ -16,13 +16,14 @@ export default function Feed({
   initialPosts: IPost[];
   query: CategoryFeedQuery;
 }) {
+  const queryKey = JSON.stringify(query);
   const loadPage = useCallback(
-    (page: number) => getCategoryPostsAction(query, page),
-    [query],
+    (page: number) => getCategoryPostsAction(JSON.parse(queryKey), page),
+    [queryKey],
   );
   return (
     <PaginatedPostFeed
-      key={JSON.stringify(query)}
+      key={queryKey}
       initialPosts={initialPosts}
       pageSize={CATEGORY_PAGE_SIZE}
       loadPage={loadPage}

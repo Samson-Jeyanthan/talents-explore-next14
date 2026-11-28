@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { StarIcon } from "@/public/assets/svgs";
+import { formatRating } from "@/lib/utils/ratings";
 
 type Props = {
   avgRating?: number;
@@ -8,13 +9,18 @@ type Props = {
   showRating?: boolean;
 };
 
-const ProfileCover = ({ avgRating, coverPhoto, isTalent, showRating = true }: Props) => {
+const ProfileCover = ({
+  avgRating,
+  coverPhoto,
+  isTalent,
+  showRating = true,
+}: Props) => {
   return (
     <div className="sticky top-20 z-0 w-full rounded-2xl">
       {isTalent && showRating ? (
         <div className="flex-center absolute top-8 gap-3 rounded-r-lg bg-dark-200 fill-custom-100 px-5 py-3 text-light-900">
           <StarIcon width="18px" height="18px" />
-          {avgRating ? avgRating.toFixed(1) : "N/A"}
+          {formatRating(avgRating)}
         </div>
       ) : null}
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import UserProfileImg from "../others/UserProfileImg";
 import { StarIcon } from "@/public/assets/svgs";
-import { displayRating } from "@/lib/utils/ratings";
+import { formatRating, ratingCount } from "@/lib/utils/ratings";
 import type { IExploreTalentsProps } from "@/types/utils.types";
 
 export default function AllTalentsCard({
@@ -35,14 +35,10 @@ export default function AllTalentsCard({
       )}
       <p className="flex items-center gap-1 fill-custom-100 text-sm text-light-900">
         <StarIcon width="14px" height="14px" />
-        {displayRating(item.avgRating).toFixed(1)}
+        {formatRating(item.avgRating)}
       </p>
       <p className="text-xs text-light-500">
-        {typeof item.numberOfRating === "number" &&
-        Number.isFinite(item.numberOfRating)
-          ? item.numberOfRating
-          : 0}{" "}
-        ratings
+        {ratingCount(item.numberOfRating)} ratings
       </p>
     </Link>
   );

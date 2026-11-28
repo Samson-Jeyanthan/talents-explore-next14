@@ -16,6 +16,8 @@ import { CommentModal, SaveCollectionModal } from "../modals";
 import { getPostVisibilityState } from "@/lib/utils/profilePrivacy";
 import { getPostType } from "@/lib/utils/postEditing";
 import { usePathname } from "next/navigation";
+import { postViewerRating, ratingCount } from "@/lib/utils/ratings";
+import { postHashtags } from "@/lib/utils/post-hashtags";
 
 interface Props {
   postFeedCard: IPost;
@@ -32,6 +34,7 @@ const PostCard = ({ postFeedCard, index }: Props) => {
   const postLink = `/post/${postFeedCard._id}`;
   const userProfile = `/profile/${postFeedCard.author.userName}/${postFeedCard.author._id}`;
   const { user } = useUserContext();
+  const hashtags = postHashtags(postFeedCard.about.keywords);
   const visibility = getPostVisibilityState(
     postFeedCard,
     user.currentUserId === postFeedCard.author._id,
@@ -102,7 +105,7 @@ const PostCard = ({ postFeedCard, index }: Props) => {
         length={postFeedCard.media.length}
       />
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           <CommentModal
             postId={postFeedCard._id}
@@ -124,7 +127,7 @@ const PostCard = ({ postFeedCard, index }: Props) => {
         {visibility.canRatePosts ? (
           <StarRating
             postId={postFeedCard._id}
-            prevRatingValue={postFeedCard.yourRating}
+            prevRatingValue={postViewerRating(postFeedCard, user.currentUserId)}
             ratingFor={
               getPostType(postFeedCard) === "SHARELINK" ? "SHARE" : "POST"
             }
@@ -137,8 +140,8 @@ const PostCard = ({ postFeedCard, index }: Props) => {
       </div>
 
       <p className="text-xs text-light-500">
-        {postFeedCard.totalComments} comments and {postFeedCard.numberOfRating}{" "}
-        ratings
+        {postFeedCard.totalComments} comments and{" "}
+        {ratingCount(postFeedCard.numberOfRating)} ratings
       </p>
 
       <div className="flex flex-wrap gap-2">
@@ -153,11 +156,29 @@ const PostCard = ({ postFeedCard, index }: Props) => {
           </p>
         )}
         {postFeedCard.about.skill && (
-          <p className="all-post-card-tags text-primary-500">{postFeedCard.about.skill}</p>
+          <p className="all-post-card-tags text-primary-500">
+            {postFeedCard.about.skill}
+          </p>
         )}
       </div>
 
       <ExpandableDescription text={postFeedCard.about.description} />
+      {hashtags.length > 0 && (
+        <div
+          className="flex flex-wrap gap-x-3 gap-y-1"
+          aria-label="Post hashtags"
+        >
+          {hashtags.map((tag) => (
+            <Link
+              key={tag}
+              href={`/explore?q=${encodeURIComponent(tag)}`}
+              className="max-w-full break-all text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+            >
+              {tag}
+            </Link>
+          ))}
+        </div>
+      )}
       <Link
         href={postLink}
         className="inline-flex min-h-10 w-fit items-center gap-1 text-sm font-medium text-blue-600 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 dark:text-blue-400"

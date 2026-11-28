@@ -17,6 +17,7 @@ import { getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
 import ConnectionButton from "@/components/buttons/ConnectionButton";
 import { followFlag } from "@/lib/utils/connections";
 import ShareProfileButton from "@/components/buttons/ShareProfileButton";
+import { ratingCount } from "@/lib/utils/ratings";
 
 const ProfileHeader = ({
   userData,
@@ -127,7 +128,7 @@ const ProfileHeader = ({
                 className="connection-counting"
                 onClick={() => handleConnectionModalOpen(0)}
               >
-                {userData?.numberOfRating || 0}
+                {ratingCount(userData?.numberOfRating)}
                 <span className="connection-counting-text">Ratings</span>
               </button>
             ) : null}

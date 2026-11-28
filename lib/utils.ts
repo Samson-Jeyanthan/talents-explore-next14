@@ -2,6 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast } from "sonner";
 import qs from "query-string";
+import { formatRating } from "./utils/ratings";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -51,8 +52,8 @@ export function getFormattedDate(date: string | null): string {
 }
 
 // formatting decimal number 4.3333 -> 4.3
-export function getFormattedDecimal(num: number): string {
-  return Math.floor(num) === 0 || isNaN(num) ? "N/A" : num.toFixed(1);
+export function getFormattedDecimal(num: unknown): string {
+  return formatRating(num);
 }
 
 export function decodeString(encodedStr: string): string {
@@ -76,7 +77,7 @@ export const formUrlQuery = ({ params, key, value }: IUrlQueryParams) => {
       url: window.location.pathname,
       query: currentUrl,
     },
-    { skipNull: true }
+    { skipNull: true },
   );
 };
 
@@ -100,6 +101,6 @@ export const removeKeysFromQuery = ({
       url: window.location.pathname,
       query: currentUrl,
     },
-    { skipNull: true }
+    { skipNull: true },
   );
 };

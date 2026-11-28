@@ -5,6 +5,7 @@ import Image from "next/image";
 import { StarIcon } from "@/public/assets/svgs";
 import { profilePostThumbnail } from "@/lib/utils/profile-feed";
 import SharePostButton from "@/components/buttons/SharePostButton";
+import { formatRating } from "@/lib/utils/ratings";
 
 interface Prop {
   userTopPostCard: ITopPost;
@@ -18,11 +19,8 @@ const variants = {
 
 const TopPostCard = ({ userTopPostCard, index }: Prop) => {
   const thumbnail = profilePostThumbnail(userTopPostCard);
-  const postRatingValue = Math.floor(userTopPostCard.postRating * 10) / 10;
   return (
-    <article
-      className="h-52 w-80 min-w-0 max-w-full rounded-2xl border-2 border-dark-300 bg-dark-250 p-1 sm:min-w-80"
-    >
+    <article className="h-52 w-80 min-w-0 max-w-full rounded-2xl border-2 border-dark-300 bg-dark-250 p-1 sm:min-w-80">
       <MotionDiv
         variants={variants}
         initial="hidden"
@@ -61,9 +59,7 @@ const TopPostCard = ({ userTopPostCard, index }: Prop) => {
             <div className="flex-start w-full gap-2">
               <div className="flex-center gap-2 rounded-full bg-black/70 fill-custom-100 p-3 py-2 text-sm text-white">
                 <StarIcon width="16px" height="16px" />
-                {Math.floor(postRatingValue) === 0
-                  ? "N/A"
-                  : postRatingValue.toFixed(1)}
+                {formatRating(userTopPostCard.postRating)}
               </div>
               <p className="line-clamp-1 text-sm text-light-800">
                 {userTopPostCard.about.title}

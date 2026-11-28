@@ -41,6 +41,21 @@ export function ratingPercentage(count: number, total: number) {
     ? Math.max(0, Math.min(100, (count / total) * 100))
     : 0;
 }
+export function formatRating(value: unknown) {
+  return displayRating(value).toFixed(1);
+}
+export function ratingCount(value: unknown) {
+  const count =
+    typeof value === "number" || typeof value === "string" ? Number(value) : 0;
+  return Number.isSafeInteger(count) && count >= 0 ? count : 0;
+}
+export function postViewerRating(post: any, viewerId?: string) {
+  return displayRating(
+    viewerId && viewerId === post?.author?._id
+      ? post?.about?.ownRating ?? post?.yourRating
+      : post?.yourRating,
+  );
+}
 export function normalizeRatingSummary(value: any): RatingSummary | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const keys = [

@@ -45,7 +45,7 @@ export default function LoadProfileRatingList() {
           {data.summary && (
             <div className="flex w-full flex-col items-center gap-3">
               <RadialBar
-                avgRating={Math.round(data.summary.avgRating * 10) / 10}
+                avgRating={data.summary.avgRating}
                 peopleCount={data.summary.numberOfRating}
               />
               <HorzBar ratingCounts={ratingBreakdown(data.summary)} />

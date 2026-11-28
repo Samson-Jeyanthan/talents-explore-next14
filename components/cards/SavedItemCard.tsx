@@ -68,9 +68,7 @@ const SavedItemCard = ({ itemCard, index }: Props) => {
         </div>
         <span className="flex w-max items-center gap-1 rounded-xl bg-none fill-custom-100 px-2 text-xs text-light-700">
           <StarIcon width="13px" height="13px" />
-          {getFormattedDecimal(
-            typeof itemCard.postRating === "number" ? itemCard.postRating : 0,
-          )}
+          {getFormattedDecimal(itemCard.postRating)}
         </span>
       </div>
     </MotionDiv>

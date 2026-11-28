@@ -10,8 +10,12 @@ import Link from "next/link";
 import React from "react";
 import { FaLocationDot } from "react-icons/fa6";
 import { IoCalendar } from "react-icons/io5";
-import { canViewBooleanField, getPostVisibilityState } from "@/lib/utils/profilePrivacy";
+import {
+  canViewBooleanField,
+  getPostVisibilityState,
+} from "@/lib/utils/profilePrivacy";
 import { getPostType } from "@/lib/utils/postEditing";
+import { postViewerRating } from "@/lib/utils/ratings";
 
 type Props = {
   postData: TPostProps;
@@ -22,10 +26,15 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
   const author = postData?.author || {};
   const isOwnPost = !!viewerId && viewerId === author._id;
   const visibility = getPostVisibilityState(postData, isOwnPost);
-  const name = [
-    canViewBooleanField(author, "firstName", isOwnPost) ? author.firstName : "",
-    canViewBooleanField(author, "lastName", isOwnPost) ? author.lastName : "",
-  ].filter(Boolean).join(" ") || author.userName;
+  const name =
+    [
+      canViewBooleanField(author, "firstName", isOwnPost)
+        ? author.firstName
+        : "",
+      canViewBooleanField(author, "lastName", isOwnPost) ? author.lastName : "",
+    ]
+      .filter(Boolean)
+      .join(" ") || author.userName;
   const profileLink = author?._id
     ? `/profile/${author?.userName}/${author?._id}`
     : "#";
@@ -36,7 +45,7 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
 
   return (
     <section className="flex flex-col text-light-900">
-      <div className="flex-between gap-2 border-b-2 border-solid border-dark-300 pb-6 pt-1">
+      <div className="flex-between flex-wrap gap-3 border-b-2 border-solid border-dark-300 pb-6 pt-1">
         <h1 className="text-left text-3xl font-semibold capitalize">
           {about?.title || "Untitled post"}
         </h1>
@@ -59,7 +68,7 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
         </div>
       </div>
 
-      <div className="flex items-start justify-between pt-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 pt-6">
         <div className="flex flex-col gap-3">
           <div className="flex items-start gap-3">
             {author?._id ? (
@@ -111,13 +120,19 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
 
           <div className="flex flex-wrap gap-2">
             {about?.mainCategory ? (
-              <span className="all-post-card-tags text-primary-500">{about.mainCategory}</span>
+              <span className="all-post-card-tags text-primary-500">
+                {about.mainCategory}
+              </span>
             ) : null}
             {about?.subCategory ? (
-              <span className="all-post-card-tags text-primary-500">{about.subCategory}</span>
+              <span className="all-post-card-tags text-primary-500">
+                {about.subCategory}
+              </span>
             ) : null}
             {about?.skill ? (
-              <span className="all-post-card-tags text-primary-500">{about.skill}</span>
+              <span className="all-post-card-tags text-primary-500">
+                {about.skill}
+              </span>
             ) : null}
             <span className="all-post-card-tags flex items-center gap-2 fill-custom-100">
               <StarIcon width="14px" height="14px" />
@@ -127,10 +142,10 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
         </div>
 
         {visibility.canRatePosts ? (
-          <div className="flex items-center gap-3 text-sm text-light-500">
+          <div className="flex flex-wrap items-center gap-3 text-sm text-light-500">
             <p>Rate this post</p>
             <StarRating
-              prevRatingValue={postData?.yourRating}
+              prevRatingValue={postViewerRating(postData, viewerId)}
               ratingFor={
                 getPostType(postData) === "SHARELINK" ? "SHARE" : "POST"
               }

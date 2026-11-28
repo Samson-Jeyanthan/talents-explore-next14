@@ -8,6 +8,10 @@ export class FeedPagination<T extends { _id: string }> {
   private more = false;
   private error = "";
   private version = 0;
+  private refreshRetry: {
+    items: T[];
+    loader: (page: number) => Promise<FeedPageResult<T>>;
+  } | null = null;
 
   constructor(
     initialItems: T[],
@@ -28,6 +32,7 @@ export class FeedPagination<T extends { _id: string }> {
   }
 
   reset(items: T[]) {
+    this.refreshRetry = null;
     this.version++;
     this.items = this.unique(items);
     this.page = this.initialPage;
@@ -38,6 +43,49 @@ export class FeedPagination<T extends { _id: string }> {
 
   invalidate() {
     this.version++;
+    this.busy = false;
+  }
+
+  /** Reload the pages already visible without collapsing the feed to page one. */
+  async refresh(
+    items: T[],
+    loader: (page: number) => Promise<FeedPageResult<T>>,
+  ) {
+    if (this.busy) return;
+    const targetPage = this.page;
+    if (targetPage <= this.initialPage || items.length < this.pageSize) {
+      this.reset(items);
+      return;
+    }
+    const version = ++this.version;
+    this.refreshRetry = { items, loader };
+    this.busy = true;
+    this.error = "";
+    try {
+      let fresh = this.unique(items);
+      let page = this.initialPage;
+      let more = items.length >= this.pageSize;
+      while (page < targetPage && more) {
+        const result = await loader(page + 1);
+        if (version !== this.version) return;
+        if (!Array.isArray(result)) throw new Error(result.message);
+        fresh = this.unique([...fresh, ...result]);
+        page++;
+        more = result.length >= this.pageSize;
+      }
+      this.items = fresh;
+      this.page = page;
+      this.more = more;
+      this.refreshRetry = null;
+    } catch (error) {
+      if (version === this.version)
+        this.error =
+          error instanceof Error
+            ? error.message
+            : "Unable to refresh the feed. Please try again.";
+    } finally {
+      if (version === this.version) this.busy = false;
+    }
   }
 
   private unique(items: T[]) {
@@ -50,6 +98,8 @@ export class FeedPagination<T extends { _id: string }> {
   }
 
   async load(loader: (page: number) => Promise<FeedPageResult<T>>) {
+    if (this.refreshRetry)
+      return this.refresh(this.refreshRetry.items, this.refreshRetry.loader);
     if (this.busy || !this.more) return;
     const version = this.version;
     const nextPage = this.page + 1;

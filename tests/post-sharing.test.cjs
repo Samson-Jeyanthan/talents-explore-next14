@@ -36,6 +36,7 @@ for (const topPost of [false, true]) {
     const requests = [];
     const Card = load(`components/cards/${topPost ? "TopPostCard" : "AllPostCard"}.tsx`, {
       "react/jsx-runtime": require("react/jsx-runtime"),
+      "@/lib/utils/ratings": load("lib/utils/ratings.ts"),
       "next/link": ({ children, ...props }) => React.createElement("a", props, children),
       "next/image": ({ unoptimized, ...props }) => React.createElement("img", props),
       "../others/MotionDiv": { MotionDiv: ({ children, className }) => React.createElement("div", { className }, children) },
@@ -345,6 +346,7 @@ test("only talent headers expose profile sharing for owners, visitors and signed
       "@/components/others/LinkedText": () => null,
       "@/context/AuthProvider": { useUserContext: () => ({ user: { currentUserId: signedIn ? "viewer" : "" } }) },
       "@/lib/utils/profilePrivacy": privacy, "@/lib/utils/connections": connections,
+      "@/lib/utils/ratings": load("lib/utils/ratings.ts"),
       "@/components/buttons/ShareProfileButton": Share,
     }).default;
     const html = renderToStaticMarkup(React.createElement(Header, { userData, isOwnProfile: owner }));

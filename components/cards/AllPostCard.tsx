@@ -9,6 +9,7 @@ import { GoDotFill } from "react-icons/go";
 import { FaLocationDot } from "react-icons/fa6";
 import { PostOptions } from "../options";
 import { profilePostThumbnail } from "@/lib/utils/profile-feed";
+import { formatRating, ratingCount } from "@/lib/utils/ratings";
 
 interface Prop {
   allPostCard: IPost;
@@ -22,7 +23,6 @@ const variants = {
 
 function AllPostCard({ allPostCard, index }: Prop) {
   const thumbnail = profilePostThumbnail(allPostCard);
-  const postRatingValue = Math.floor(allPostCard.postRating * 10) / 10;
   const postLink = `/post/${allPostCard._id}`;
 
   // eslint-disable-next-line prefer-const
@@ -69,9 +69,7 @@ function AllPostCard({ allPostCard, index }: Prop) {
 
         <div className="flex-center absolute bottom-2 right-2 gap-2 rounded-full bg-dark-200 fill-custom-100 p-3 py-2 text-sm text-light-900">
           <StarIcon width="16px" height="16px" />
-          {Math.floor(postRatingValue) === 0
-            ? "N/A"
-            : postRatingValue.toFixed(1)}
+          {formatRating(allPostCard.postRating)}
         </div>
       </Link>
 
@@ -89,7 +87,7 @@ function AllPostCard({ allPostCard, index }: Prop) {
           {allPostCard.timeAgo}
         </p>
         <p className="py-1 text-xs text-light-500">
-          {allPostCard.numberOfRating} Ratings
+          {ratingCount(allPostCard.numberOfRating)} Ratings
         </p>
         <ExpandableDescription
           text={allPostCard.about.description}

@@ -1,4 +1,4 @@
-import { ratingPercentage } from "@/lib/utils/ratings";
+import { ratingPercentage, ratingCount } from "@/lib/utils/ratings";
 
 interface RatingCount {
   no: number;
@@ -35,7 +35,7 @@ const HorzBar = ({ ratingCounts }: HorzBarProps) => {
             ></span>
           </div>
           <p className="min-w-5 shrink-0 text-right text-xs text-light-600">
-            {Number.isFinite(item.value) && item.value >= 0 ? item.value : 0}
+            {ratingCount(item.value)}
           </p>
         </div>
       ))}

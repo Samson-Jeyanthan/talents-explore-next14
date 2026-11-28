@@ -26,15 +26,26 @@ export default function PaginatedPostFeed({
   const [state, setState] = useState(() => paging.snapshot());
   const loaderRef = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
+  const source = useRef(loadPage);
   useEffect(() => {
     mounted.current = true;
-    paging.reset(initialPosts);
+    let active = true;
+    const changedSource = source.current !== loadPage;
+    source.current = loadPage;
+    if (changedSource) paging.reset(initialPosts);
+    else {
+      const refreshed = paging.refresh(initialPosts, loadPage);
+      refreshed.then(() => {
+        if (active) setState(paging.snapshot());
+      });
+    }
     setState(paging.snapshot());
     return () => {
+      active = false;
       mounted.current = false;
       paging.invalidate();
     };
-  }, [initialPosts, paging]);
+  }, [initialPosts, paging, loadPage]);
   const loadMore = useCallback(async () => {
     const request = paging.load(loadPage);
     setState(paging.snapshot());
@@ -67,7 +78,7 @@ export default function PaginatedPostFeed({
       >
         {state.loading && (
           <p role="status" className="text-sm text-light-700">
-            Loading more content...
+            Updating content...
           </p>
         )}
         {state.error && (
@@ -75,7 +86,7 @@ export default function PaginatedPostFeed({
             {state.error}
           </p>
         )}
-        {state.hasMore && (
+        {(state.hasMore || state.error) && (
           <Button
             type="button"
             disabled={state.loading}
