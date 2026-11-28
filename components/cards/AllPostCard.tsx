@@ -8,7 +8,6 @@ import { MultiPostIcon, PinIcon, StarIcon } from "@/public/assets/svgs";
 import { GoDotFill } from "react-icons/go";
 import { FaLocationDot } from "react-icons/fa6";
 import { PostOptions } from "../options";
-import { RenderTag } from "../others";
 import { profilePostThumbnail } from "@/lib/utils/profile-feed";
 
 interface Prop {
@@ -112,10 +111,19 @@ function AllPostCard({ allPostCard, index }: Prop) {
         </div>
         <div className="mt-auto flex max-w-full flex-wrap justify-end gap-2 pt-2">
           {allPostCard.about.mainCategory && (
-            <RenderTag Icon="" name={allPostCard.about.mainCategory} />
+            <span className="w-max rounded-lg bg-dark-300 px-4 py-3 text-xs uppercase text-primary-500">
+              {allPostCard.about.mainCategory}
+            </span>
+          )}
+          {allPostCard.about.subCategory && (
+            <span className="w-max rounded-lg bg-dark-300 px-4 py-3 text-xs uppercase text-primary-500">
+              {allPostCard.about.subCategory}
+            </span>
           )}
           {allPostCard.about.skill && (
-            <RenderTag Icon="" name={allPostCard.about.skill} />
+            <span className="w-max rounded-lg bg-dark-300 px-4 py-3 text-xs uppercase text-primary-500">
+              {allPostCard.about.skill}
+            </span>
           )}
         </div>
       </div>

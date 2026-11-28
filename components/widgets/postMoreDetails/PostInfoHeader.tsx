@@ -109,15 +109,15 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
             </p>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {about?.mainCategory ? (
-              <span className="all-post-card-tags">{about.mainCategory}</span>
+              <span className="all-post-card-tags text-primary-500">{about.mainCategory}</span>
             ) : null}
             {about?.subCategory ? (
-              <span className="all-post-card-tags">{about.subCategory}</span>
+              <span className="all-post-card-tags text-primary-500">{about.subCategory}</span>
             ) : null}
             {about?.skill ? (
-              <span className="all-post-card-tags">{about.skill}</span>
+              <span className="all-post-card-tags text-primary-500">{about.skill}</span>
             ) : null}
             <span className="all-post-card-tags flex items-center gap-2 fill-custom-100">
               <StarIcon width="14px" height="14px" />

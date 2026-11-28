@@ -141,14 +141,19 @@ const PostCard = ({ postFeedCard, index }: Props) => {
         ratings
       </p>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {postFeedCard.about.mainCategory && (
-          <p className="all-post-card-tags">
+          <p className="all-post-card-tags text-primary-500">
             {postFeedCard.about.mainCategory}
           </p>
         )}
+        {postFeedCard.about.subCategory && (
+          <p className="all-post-card-tags text-primary-500">
+            {postFeedCard.about.subCategory}
+          </p>
+        )}
         {postFeedCard.about.skill && (
-          <p className="all-post-card-tags">{postFeedCard.about.skill}</p>
+          <p className="all-post-card-tags text-primary-500">{postFeedCard.about.skill}</p>
         )}
       </div>
 
