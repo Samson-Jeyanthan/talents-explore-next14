@@ -223,6 +223,14 @@ test("registration saves every field and uploads featured photos and certificate
     { prefix: "award-certificate", id: profile },
   ]);
 });
+
+test("talent registration saves social addresses without a protocol as HTTPS links", async () => {
+  const input = values();
+  input.socialLinks = [{ type: "instagram", url: "www.instagram.com/qa", show: false }];
+  const result = await util.prepareTalentRegistration(input, profile, upload, new Map(), () => true);
+  assert.equal(result.moreInfo.socialLinks[0].url, "https://www.instagram.com/qa");
+  assert.equal(result.moreInfo.socialLinks[0].show, false);
+});
 test("numeric education dates remain numbers and optional awards and ethnicity can be omitted", async () => {
   const input = {
     ...values(),

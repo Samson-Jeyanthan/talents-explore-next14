@@ -210,6 +210,27 @@ const body = () => ({
   },
 });
 
+test("editing social links accepts missing protocols and preserves visibility", () => {
+  for (const [input, expected] of [
+    ["facebook.com/qa", "https://facebook.com/qa"],
+    [" www.instagram.com/qa ", "https://www.instagram.com/qa"],
+    ["linkedin.com/in/qa", "https://linkedin.com/in/qa"],
+    ["http://facebook.com/qa", "http://facebook.com/qa"],
+    ["", ""],
+  ]) {
+    const payload = body();
+    payload.moreInfo.socialLinks = [{ type: "facebook", url: input, show: false }];
+    const parsed = util.profileEditPayloadValidation.parse(payload);
+    assert.equal(parsed.moreInfo.socialLinks[0].url, expected);
+    assert.equal(parsed.moreInfo.socialLinks[0].show, false);
+  }
+  for (const input of ["javascript:alert(1)", "ftp://facebook.com/qa", "not a link", "https://user:password@facebook.com/qa", "https://"]) {
+    const payload = body();
+    payload.moreInfo.socialLinks = [{ type: "facebook", url: input }];
+    assert.equal(util.profileEditPayloadValidation.safeParse(payload).success, false);
+  }
+});
+
 test("profile image validation rejects wrong formats, extension mismatches, empty files, and oversized selections", () => {
   assert.equal(util.profileImageError(photo()), "");
   for (const file of [

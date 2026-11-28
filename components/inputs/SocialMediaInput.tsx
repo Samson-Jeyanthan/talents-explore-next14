@@ -78,7 +78,8 @@ const SocialMediaInput = ({
           />
         ))}
         <p className="text-[13px] text-light-600">
-          Add your Facebook, Instagram, and LinkedIn profile links.
+          Add your Facebook, Instagram, and LinkedIn profile links. You can
+          enter links with or without https://.
         </p>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { profileEducationValidation } from "./profile-education";
 import { certificateFileError } from "./profile-awards";
 import { profileSkillValidation, SKILL_LEVELS } from "./profile-skills";
 import type { UploadedFile } from "./uploadFile";
+import { socialLinkUrlValidation } from "./social-link";
 
 const id = z.string().regex(/^[a-f\d]{24}$/i, "Choose a valid option.");
 const url = z
@@ -17,10 +18,7 @@ const socialLinks = z
   .array(
     z.object({
       type: z.string().trim().min(1),
-      url: z
-        .string()
-        .trim()
-        .pipe(z.union([url, z.literal("")])),
+      url: socialLinkUrlValidation,
       show: z.boolean().optional(),
     }),
   )

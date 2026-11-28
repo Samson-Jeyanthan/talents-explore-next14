@@ -3,6 +3,7 @@ import { getProfileLocationUpdate } from "./profileLocation";
 import type { TCurrentUserData } from "@/types/profile.types";
 import type { UploadedFile } from "./uploadFile";
 import { validProfileBirthDate } from "./birth-date";
+import { socialLinkUrlValidation } from "./social-link";
 
 export { validProfileBirthDate } from "./birth-date";
 
@@ -72,7 +73,7 @@ export const profileEditPayloadValidation = z
           .array(
             z.object({
               type: z.string().min(1).max(100),
-              url: z.union([httpUrl, z.literal("")]),
+              url: socialLinkUrlValidation,
               show: z.boolean().optional(),
             }),
           )
