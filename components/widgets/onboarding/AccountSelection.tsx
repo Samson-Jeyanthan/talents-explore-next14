@@ -1,15 +1,67 @@
 "use client";
 
-import Image from "next/image";
-import { Spotlight } from "../../ui/Spotlight";
+import { Check } from "lucide-react";
 import { motion as m } from "framer-motion";
 import { useUserContext } from "@/context/AuthProvider";
 import { useRouter } from "next/navigation";
 
+const normalUserFeatures = [
+  "Basic access to the platform.",
+  "Share Content & Talents via Sharelink",
+  "Like & Comment",
+  "Give Ratings to talent and content",
+  "Search Talents, Talents Content and Shared content",
+  "Follow your favourite Talents",
+  "Save Collection - save your favourite content into folders",
+  "Chat with users",
+];
+
+const talentFeatures = [
+  "Full access to the platform.",
+  "Post Talent content related to your skills",
+  "Share Content & Talents via Sharelink",
+  "Collaborate with other Talents",
+  "Like & Comment",
+  "Give Ratings to talent and content",
+  "Search Talents, Talents Content and Shared content",
+  "Follow other talents",
+  "Save Collection - save your favourite content into folders",
+  "Chat with users",
+];
+
+function ProfileTypeCard({
+  title,
+  features,
+}: {
+  title: string;
+  features: string[];
+}) {
+  return (
+    <section className="flex min-w-0 flex-col rounded-[18px] border border-dark-400 bg-dark-250 px-5 pt-5 shadow-lg shadow-black/5 sm:px-6">
+      <h2 className="text-base font-bold text-primary-500">{title}</h2>
+      <ul className="mb-5 mt-4 flex flex-1 flex-col gap-3">
+        {features.map((feature) => (
+          <li
+            key={feature}
+            className="flex items-start gap-3 text-[13px] leading-5 text-light-850"
+          >
+            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-500 text-white">
+              <Check className="size-3.5" aria-hidden="true" />
+            </span>
+            <span>{feature}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-dark-400 py-4 text-[22px] font-bold tracking-wide text-light-900">
+        FREE
+      </p>
+    </section>
+  );
+}
+
 const AccountSelection = () => {
   const { user } = useUserContext();
   const router = useRouter();
-  const spotlightColor = "rgba(255,255,255,0.3)";
 
   const handleAccountSelection = (skip: boolean) => {
     if (skip) {
@@ -20,77 +72,41 @@ const AccountSelection = () => {
   };
 
   return (
-    <>
-      <div className="absolute left-0 top-0 h-full w-1/2 rotate-[10deg]">
-        <Spotlight className="left-0 h-4/6 w-[10%]" fill={spotlightColor} />
-        <Spotlight
-          className="left-1/4 h-4/6 w-[10%] rotate-45"
-          fill={spotlightColor}
-        />
-        <Spotlight className="left-[55%] h-4/6 w-[10%]" fill={spotlightColor} />
-      </div>
-      <div className="absolute right-2 top-14 size-full rotate-[-5deg] -scale-x-100">
-        <Spotlight
-          className="right-[17%] h-4/6 w-[10%]"
-          fill={spotlightColor}
-        />
-        <Spotlight
-          className="right-[2%] top-5 h-4/6 w-[10%] rotate-45"
-          fill={spotlightColor}
-        />
-        <Spotlight
-          className="right-[-10%] h-4/6 w-[10%]"
-          fill={spotlightColor}
-        />
-      </div>
-
-      <m.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1, ease: "easeInOut" }}
-        className="flex-center z-10 mb-16 flex-col gap-5"
-      >
-        <h1 className="text-center text-4xl font-semibold text-light-900">
-          Choose Your Account
-          <br />
-          Type
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.4, ease: "easeInOut" }}
+      className="relative z-10 mx-auto w-full max-w-4xl px-4 pb-8 pt-16 sm:px-8"
+    >
+      <header className="mb-6 text-center">
+        <h1 className="text-2xl font-semibold text-light-900 sm:text-3xl">
+          Choose Your Account Type
         </h1>
-
-        <div
-          className="account_selection_button mt-16"
-          onClick={() => handleAccountSelection(false)}
-        >
-          <Image
-            src="/assets/images/become-talent-icon.png"
-            width={512}
-            height={512}
-            alt="img"
-            className="size-[4.2rem] rounded-xl border-2 border-dark-250 bg-dark-300 p-2"
-          />
-          <div className="flex flex-col gap-1">
-            Wanna Become a Talent
-            <p className="text-sm">Just with in few steps</p>
-          </div>
-        </div>
-
-        <div
-          className="account_selection_button"
+        <p className="mx-auto mt-3 max-w-lg text-sm text-light-600">
+          Choose the profile type that best fits how you want to use the app.
+        </p>
+      </header>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <ProfileTypeCard title="NORMAL USER" features={normalUserFeatures} />
+        <ProfileTypeCard title="TALENT PROFILE" features={talentFeatures} />
+      </div>
+      <div className="mx-auto mt-6 flex w-full max-w-md flex-col gap-4">
+        <button
+          type="button"
           onClick={() => handleAccountSelection(true)}
+          className="min-h-[50px] w-full rounded-lg bg-primary-500 px-4 py-3 text-base font-semibold text-white transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-dark-200"
         >
-          <Image
-            src="/assets/images/normal-user-icon.png"
-            width={512}
-            height={512}
-            alt="img"
-            className="size-[4.2rem] rounded-xl border-2 border-dark-250 bg-dark-300 p-2"
-          />
-          <div className="flex flex-col gap-1">
-            Continue as Normal User
-            <p className="text-sm">Let&apos;s dive into the app</p>
-          </div>
-        </div>
-      </m.div>
-    </>
+          Continue As Normal User
+        </button>
+        <button
+          type="button"
+          onClick={() => handleAccountSelection(false)}
+          className="min-h-[50px] w-full rounded-lg bg-[#0A1938] px-4 py-3 text-base font-semibold text-white transition hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-dark-200 dark:border dark:border-dark-400"
+        >
+          Create A Talent Profile
+        </button>
+      </div>
+    </m.div>
   );
 };
 

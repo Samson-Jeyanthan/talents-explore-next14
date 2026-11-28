@@ -25,7 +25,9 @@ const Onboarding = () => {
     ]);
 
   return (
-    <div className="flex-center relative max-h-screen min-h-screen w-full overflow-hidden">
+    <div
+      className={`relative min-h-svh w-full ${isLastStep ? "flex flex-col items-center overflow-x-clip" : "flex-center max-h-screen overflow-hidden"}`}
+    >
       {!isLastStep && (
         <p
           className="absolute right-10 top-10 z-10 cursor-pointer text-sm text-light-600 hover:text-light-900"
@@ -39,7 +41,7 @@ const Onboarding = () => {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.5, duration: 1, ease: "easeInOut" }}
-        className="flex-center absolute bottom-20 z-20 gap-4"
+        className={`flex-center z-20 gap-4 ${isLastStep ? "relative mb-8" : "absolute bottom-20"}`}
       >
         {!isFirstStep && (
           <Button className="shad-button_back_round" onClick={back}>
