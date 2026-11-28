@@ -76,17 +76,18 @@ const CompleteForm = ({ form }: any) => {
         name="completeForm"
         render={({ field }) => {
           return (
-            <FormItem className="flex-center gap-2 rounded-lg border border-dark-400 bg-dark-300 px-4 py-3">
+            <FormItem
+              className={`flex items-start gap-3 space-y-0 rounded-xl border-2 p-4 transition-colors ${field.value === true ? "border-primary-500 bg-primary-500/10" : "border-dark-400 bg-dark-250"}`}
+            >
               <FormControl>
                 <Checkbox
-                  className="size-10 rounded border-none bg-blue-950 fill-light-900 text-light-900"
                   checked={field.value}
                   onCheckedChange={(checked) => {
-                    field.onChange(checked && true);
+                    field.onChange(checked === true);
                   }}
                 />
               </FormControl>
-              <FormLabel className="shad-auth_form_label pb-1">
+              <FormLabel className="cursor-pointer text-sm leading-6 text-light-850">
                 I confirm that the information provided is accurate, and I agree
                 to the{" "}
                 <Link

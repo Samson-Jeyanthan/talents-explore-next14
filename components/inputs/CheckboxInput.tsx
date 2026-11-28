@@ -52,7 +52,6 @@ const CheckboxInput = ({
                         >
                           <FormControl>
                             <Checkbox
-                              className="size-6 rounded-md border-2 border-light-500 bg-dark-250 text-light-900 focus-visible:ring-primary-500 focus-visible:ring-offset-dark-250 data-[state=checked]:border-primary-500 data-[state=checked]:bg-primary-500 data-[state=checked]:text-white"
                               checked={field.value === item.id}
                               onCheckedChange={(checked) => {
                                 field.onChange(checked ? item.id : "");

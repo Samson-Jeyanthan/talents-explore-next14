@@ -136,7 +136,7 @@ const JoinusForm = () => {
                     : undefined
                 }
                 disabled={form.formState.isSubmitting}
-                className="mt-1 size-4 shrink-0 cursor-pointer accent-blue-800"
+                className="theme-checkbox mt-0.5 size-6 shrink-0"
               />
               <label
                 htmlFor="signup-policies"

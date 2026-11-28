@@ -67,6 +67,56 @@ body {
   background-color: rgb(var(--canvas));
   color: rgb(var(--ink-strong));
 }
+/* Shared visible states for native, form and menu checkboxes. */
+.theme-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgb(var(--ink-muted));
+  border-radius: 6px;
+  background-color: rgb(var(--surface));
+  color: rgb(var(--ink-strong));
+  cursor: pointer;
+  transition: background-color 150ms, border-color 150ms, box-shadow 150ms;
+}
+.theme-checkbox:checked,
+.theme-checkbox:indeterminate,
+.theme-checkbox[data-state="checked"],
+.theme-checkbox[data-state="indeterminate"],
+.theme-checkbox-menu[data-state="checked"] > .theme-checkbox,
+.theme-checkbox-menu[data-state="indeterminate"] > .theme-checkbox {
+  border-color: #c92437;
+  background-color: #c92437;
+  color: white;
+}
+.theme-checkbox:focus-visible {
+  outline: 2px solid #c92437;
+  outline-offset: 3px;
+}
+.theme-checkbox:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+input.theme-checkbox[type="checkbox"] {
+  appearance: none;
+}
+input.theme-checkbox[type="checkbox"]::after {
+  content: "";
+  width: 6px;
+  height: 12px;
+  border: solid white;
+  border-width: 0 3px 3px 0;
+  transform: translateY(-2px) rotate(45deg) scale(0);
+}
+input.theme-checkbox[type="checkbox"]:checked::after {
+  transform: translateY(-2px) rotate(45deg) scale(1);
+}
+input.theme-checkbox[type="checkbox"]:indeterminate::after {
+  width: 12px;
+  height: 0;
+  border-width: 0 0 3px;
+  transform: none;
+}
 /* Distinguish hints from values by colour, weight and italic styling. */
 :root :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input) {
   color: rgb(var(--ink-strong)) !important;
