@@ -308,7 +308,7 @@ function AccountChatDashboard({
       )}
       {sharedPost && (
         <section
-          aria-label="Share post in chat"
+          aria-label={`Share ${sharedPost.profileUsername !== undefined ? "profile" : "post"} in chat`}
           className="rounded-2xl border border-dark-400 bg-dark-250 p-4"
         >
           <h2 className="font-semibold">Choose a conversation</h2>
@@ -316,8 +316,8 @@ function AccountChatDashboard({
             {sharedPost.title}
           </p>
           <p className="mt-2 text-xs text-light-500">
-            The post link will open as an editable message. Review it before
-            sending.
+            The {sharedPost.profileUsername !== undefined ? "profile" : "post"}{" "}
+            link will open as an editable message. Review it before sending.
           </p>
           <Link
             href="/chat"

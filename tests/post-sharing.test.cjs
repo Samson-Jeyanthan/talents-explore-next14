@@ -215,6 +215,94 @@ test("consuming a chat share removes only share parameters, preserving conversat
   );
 });
 
+test("profile sharing preserves the canonical profile route through chat selection and cleanup", () => {
+  const profile = { id: post.id, title: "Ignored private name", profileUsername: "qa.user" };
+  const params = sharing.postShareParams(profile);
+  const parsed = sharing.readSharedPost(Object.fromEntries(new URLSearchParams(params)));
+  assert.equal(parsed.profileUsername, "qa.user");
+  assert.equal(parsed.title, "@qa.user");
+  assert.equal(sharing.getPostShareData("https://example.com/home?old=true", parsed).url, `https://example.com/profile/qa.user/${post.id}`);
+  assert.equal(sharing.sharedPostDraft("https://example.com", parsed), `@qa.user\nhttps://example.com/profile/qa.user/${post.id}`);
+  assert.equal(sharing.removeShareParams(`https://example.com/chat/room?type=group&${params}#latest`), "/chat/room?type=group#latest");
+  for (const username of ["", "../home", "a/b", "a?x=y", "user\nname", "..", " "]) {
+    assert.equal(sharing.readSharedPost({ shareProfile: post.id, shareUsername: username }), undefined);
+    assert.throws(() => sharing.getPostShareData("https://example.com", { ...profile, profileUsername: username }));
+  }
+  assert.equal(sharing.readSharedPost({ shareProfile: [post.id], shareUsername: "qa" }), undefined);
+});
+
+test("profile share dialog copies and natively shares the profile URL and hands it to TE chat", async () => {
+  const cells = [], copied = [], native = [], messages = [];
+  let cursor = 0;
+  const Component = load("components/buttons/SharePostButton.tsx", {
+    react: {
+      useState(initial) { const i = cursor++; if (!(i in cells)) cells[i] = initial; return [cells[i], value => { cells[i] = value; }]; },
+      useRef(initial) { return cells[cursor++] ||= { current: initial }; },
+    },
+    "react/jsx-runtime": { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }) },
+    "next/link": "a", "lucide-react": {}, "@/public/assets/svgs": {},
+    "@/lib/utils": { cn: (...classes) => classes.filter(Boolean).join(" ") },
+    "@/lib/utils/postSharing": sharing,
+    "@/components/ui/dialog": { Dialog: "dialog", DialogTrigger: "trigger", DialogContent: "content", DialogTitle: "heading", DialogClose: "close", DialogDescription: "description" },
+    "@/components/ui/button": { Button: "button" }, "@/components/ui/input": { Input: "input" },
+    sonner: { toast: { success: message => messages.push(message), error: message => messages.push(message) } },
+  }, {
+    window: { location: { origin: "https://example.com" } },
+    navigator: { clipboard: { writeText: async text => copied.push(text) }, share: async data => native.push(data) },
+  }).default;
+  const render = () => { cursor = 0; return Component({ postId: post.id, profileUsername: "qa.user", label: "Share profile" }); };
+  const all = n => !n || typeof n !== "object" ? [] : Array.isArray(n) ? n.flatMap(all) : [n, ...all(n.props?.children)];
+  render().props.onOpenChange(true);
+  let tree = render();
+  assert.ok(all(tree).some(n => n.props?.["aria-label"] === "Share profile"));
+  assert.equal(all(tree).find(n => n.type === "input").props.value, `https://example.com/profile/qa.user/${post.id}`);
+  const link = all(tree).find(n => n.type === "a").props.href;
+  assert.equal(sharing.readSharedPost(Object.fromEntries(new URL(link, "https://example.com").searchParams)).profileUsername, "qa.user");
+  await all(tree).find(n => n.type === "button" && n.props.className === "shad-button_primary").props.onClick();
+  assert.deepEqual(copied, [`https://example.com/profile/qa.user/${post.id}`]);
+  assert.equal(messages[0], "Profile link copied");
+  tree = render();
+  await all(tree).find(n => n.type === "button" && n.props.className === "shad-button_secondary justify-start" && !n.props.asChild).props.onClick();
+  assert.equal(native[0].url, copied[0]);
+  assert.equal(native[0].title, "@qa.user");
+});
+
+test("only talent headers expose profile sharing for owners, visitors and signed-out viewers", () => {
+  const React = require("react"), { renderToStaticMarkup } = require("react-dom/server");
+  const connections = load("lib/utils/connections.ts");
+  const privacy = load("lib/utils/profilePrivacy.ts", { "./connections": connections });
+  const userData = { _id: post.id, userName: "qa.user", personalInfo: {}, privacySettings: { profileView: "NO_ONE" } };
+  for (const normal of [false, true]) for (const owner of [false, true]) for (const signedIn of [false, true]) {
+    const requests = [];
+    const Share = load("components/buttons/ShareProfileButton.tsx", {
+      "react/jsx-runtime": require("react/jsx-runtime"),
+      "./SharePostButton": props => { requests.push(props); return React.createElement("button", { "aria-label": "Share profile" }, props.label); },
+    }).default;
+    const Header = load(`components/widgets/profile/${normal ? "NormalUserProfileHeader" : "ProfileHeader"}.tsx`, {
+      "react/jsx-runtime": require("react/jsx-runtime"),
+      "next/image": props => React.createElement("img", props),
+      "next/link": ({ children, ...props }) => React.createElement("a", props, children),
+      "next/navigation": { useRouter: () => ({ push() {} }), usePathname: () => "/profile/qa.user/id" },
+      "../../ui/button": { Button: props => React.createElement("button", props) },
+      "../../options": { ProfileOptions: () => null }, "../../modals": { PhotoViewModal: () => null },
+      "../../ui/dialog": { Dialog: () => null }, "../../modals/ConnectionListModal": () => null,
+      "../ChatLauncher": () => null, "@/components/buttons/ConnectionButton": () => null,
+      "@/components/inputs": { StarRating: () => null },
+      "@/components/others/LinkedText": () => null,
+      "@/context/AuthProvider": { useUserContext: () => ({ user: { currentUserId: signedIn ? "viewer" : "" } }) },
+      "@/lib/utils/profilePrivacy": privacy, "@/lib/utils/connections": connections,
+      "@/components/buttons/ShareProfileButton": Share,
+    }).default;
+    const html = renderToStaticMarkup(React.createElement(Header, { userData, isOwnProfile: owner }));
+    assert.equal(html.includes('aria-label="Share profile"'), !normal);
+    assert.equal(requests.length, normal ? 0 : 1);
+    if (!normal) {
+      assert.equal(requests[0].postId, post.id);
+      assert.equal(requests[0].profileUsername, "qa.user");
+    }
+  }
+});
+
 function composerHarness(sharedPost) {
   const state = [];
   const effects = [];
@@ -263,7 +351,7 @@ function composerHarness(sharedPost) {
       window: {
         location: {
           origin: "https://example.com",
-          href: `https://example.com/chat/room?type=chat&${sharing.postShareParams(post)}`,
+          href: `https://example.com/chat/room?type=chat&${sharing.postShareParams(sharedPost || post)}`,
         },
         history: {
           state: { retained: true },
@@ -289,6 +377,16 @@ function composerHarness(sharedPost) {
   }
   return { render, effects, sends, history };
 }
+
+test("profile chat sharing opens an editable draft without automatically sending it", () => {
+  const profile = { id: post.id, title: "@qa.user", profileUsername: "qa.user" };
+  const h = composerHarness(profile);
+  h.render(); h.effects.forEach(effect => effect());
+  const input = find(h.render(), "textarea");
+  assert.equal(input.props.value, `@qa.user\nhttps://example.com/profile/qa.user/${post.id}`);
+  assert.equal(h.sends.length, 0);
+  assert.equal(h.history[0][2], "/chat/room?type=chat");
+});
 
 function find(tree, type) {
   if (!tree || typeof tree !== "object") return;
@@ -339,6 +437,7 @@ test("share prefill preserves an existing draft and ordinary chat starts empty",
 });
 
 test("choosing a direct or group conversation preserves the shared post and special-character title", () => {
+  for (const content of [post, { id: post.id, title: "@qa.user", profileUsername: "qa.user" }]) {
   for (const tab of ["chat", "group"]) {
     const dashboard = load("components/widgets/chat/ChatDashboard.tsx", {
       react: {
@@ -370,7 +469,7 @@ test("choosing a direct or group conversation preserves the shared post and spec
       initialRequests: [],
       initialGroups: [{ roomId: "group-room", title: "Test group" }],
       initialUnreadCount: { oneToOne: 0, group: 0, request: 0 },
-      sharedPost: post,
+      sharedPost: content,
     });
     const tree = view.type(view.props);
     const links = [];
@@ -390,8 +489,11 @@ test("choosing a direct or group conversation preserves the shared post and spec
       "https://example.com",
     );
     assert.equal(url.searchParams.get("type"), tab);
-    assert.equal(url.searchParams.get("sharePost"), post.id);
-    assert.equal(url.searchParams.get("shareTitle"), post.title);
+    const parsed = sharing.readSharedPost(Object.fromEntries(url.searchParams));
+    assert.equal(parsed.id, content.id);
+    assert.equal(parsed.title, content.title);
+    assert.equal(parsed.profileUsername, content.profileUsername);
     assert(links.includes("/chat"));
+  }
   }
 });

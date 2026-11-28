@@ -29,13 +29,16 @@ export default function SharePostButton({
   className,
   size = "18px",
   label,
+  profileUsername,
 }: {
   postId: string;
   title?: string;
   className?: string;
   size?: string;
   label?: string;
+  profileUsername?: string;
 }) {
+  const kind = profileUsername !== undefined ? "profile" : "post";
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ title: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,10 +49,14 @@ export default function SharePostButton({
     if (next) {
       try {
         setData(
-          getPostShareData(window.location.origin, { id: postId, title }),
+          getPostShareData(window.location.origin, {
+            id: postId,
+            title,
+            profileUsername,
+          }),
         );
       } catch {
-        toast.error("This post cannot be shared.");
+        toast.error(`This ${kind} cannot be shared.`);
         return;
       }
       setManual(false);
@@ -65,7 +72,8 @@ export default function SharePostButton({
       const result = native
         ? await sharePostLink(data, navigator)
         : await copyPostLink(data.url, navigator);
-      if (result === "copied") toast.success("Post link copied");
+      if (result === "copied")
+        toast.success(`${kind === "profile" ? "Profile" : "Post"} link copied`);
       if (result === "manual") {
         setManual(true);
         input.current?.focus();
@@ -81,8 +89,8 @@ export default function SharePostButton({
       <DialogTrigger asChild>
         <button
           type="button"
-          aria-label="Share post"
-          title="Share post"
+          aria-label={`Share ${kind}`}
+          title={`Share ${kind}`}
           className={cn(
             "flex items-center justify-center gap-2 rounded-full bg-dark-300 fill-light-900 text-xs font-normal text-light-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500",
             className,
@@ -95,7 +103,7 @@ export default function SharePostButton({
       <DialogContent className="max-w-[calc(100vw-2rem)] gap-4 rounded-2xl border border-dark-400 bg-dark-250 p-5 text-light-900 sm:max-w-md">
         <div className="flex items-center justify-between gap-3">
           <DialogTitle className="text-xl font-semibold">
-            Share post
+            Share {kind}
           </DialogTitle>
           <DialogClose asChild>
             <button
@@ -108,14 +116,14 @@ export default function SharePostButton({
           </DialogClose>
         </div>
         <DialogDescription>
-          Share this post in a TE conversation, with another app, or by copying
-          its link.
+          Share this {kind} in a TE conversation, with another app, or by
+          copying its link.
         </DialogDescription>
         <p className="break-words text-sm font-medium">{data?.title}</p>
         {data && (
           <Button asChild className="shad-button_secondary justify-start">
             <Link
-              href={`/chat?${postShareParams({ id: postId, title: data.title })}`}
+              href={`/chat?${postShareParams({ id: postId, title: data.title, profileUsername })}`}
               onClick={() => setOpen(false)}
             >
               <MessageSquare className="size-4" />
@@ -134,13 +142,13 @@ export default function SharePostButton({
         </Button>
         <label
           className="text-xs text-light-700"
-          htmlFor={`share-link-${postId}`}
+          htmlFor={`share-${kind}-link-${postId}`}
         >
-          Post link
+          {kind === "profile" ? "Profile" : "Post"} link
         </label>
         <Input
-          id={`share-link-${postId}`}
-          aria-label="Post link"
+          id={`share-${kind}-link-${postId}`}
+          aria-label={`${kind === "profile" ? "Profile" : "Post"} link`}
           ref={input}
           value={data?.url || ""}
           readOnly
@@ -158,7 +166,7 @@ export default function SharePostButton({
         </Button>
         {manual && (
           <p role="status" className="text-sm text-light-700">
-            Automatic copying is unavailable. Select and copy the post link
+            Automatic copying is unavailable. Select and copy the {kind} link
             above.
           </p>
         )}

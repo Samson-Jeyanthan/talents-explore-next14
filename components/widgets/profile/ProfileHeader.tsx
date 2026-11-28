@@ -16,6 +16,7 @@ import ChatLauncher from "../ChatLauncher";
 import { getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
 import ConnectionButton from "@/components/buttons/ConnectionButton";
 import { followFlag } from "@/lib/utils/connections";
+import ShareProfileButton from "@/components/buttons/ShareProfileButton";
 
 const ProfileHeader = ({
   userData,
@@ -55,8 +56,8 @@ const ProfileHeader = ({
 
   return (
     <header className="theme-profile-gradient flex w-full flex-col p-2 pt-1 backdrop-blur-lg 2xl:-mt-10 2xl:p-0">
-      <section className="flex items-start justify-between p-2 2xl:p-3">
-        <div className="flex-start gap-5">
+      <section className="flex flex-wrap items-start justify-between gap-4 p-2 2xl:p-3">
+        <div className="flex-start min-w-0 gap-5">
           <Image
             src={`${userData?.personalInfo?.profileImage ? userData?.personalInfo?.profileImage : "/assets/images/default_profile_pic_2.png"}`}
             width={1024}
@@ -66,47 +67,55 @@ const ProfileHeader = ({
             onClick={handleShowDP}
           />
           <div className="flex flex-col gap-2">
-            <h1 className="text-[22px] font-semibold lowercase text-light-900 sm:text-3xl 2xl:text-4xl">
+            <h1 className="break-all text-[22px] font-semibold lowercase text-light-900 sm:text-3xl 2xl:text-4xl">
               @{userData?.userName}
             </h1>
-            {visibility.canViewProfile && <p className="flex-start gap-1 text-sm text-light-900">
-              {userData?.personalInfo?.professional}
-            </p>}
+            {visibility.canViewProfile && (
+              <p className="flex-start gap-1 text-sm text-light-900">
+                {userData?.personalInfo?.professional}
+              </p>
+            )}
           </div>
         </div>
-        {user.currentUserId ? (
-          <div className="flex-start gap-3 pt-2 2xl:pt-3">
-            {isOwnProfile ? (
-              <Button
-                className="shad-button_secondary w-36 rounded-full"
-                onClick={() => router.push(`/profile/edit/${userData?._id}`)}
-              >
-                Edit Profile
-              </Button>
-            ) : (
-              <>
-                <ConnectionButton
-                  userId={userData._id}
-                  userName={userData.userName}
-                  isFollow={isFollowing}
-                  className="w-36"
-                />
-
-                {visibility.canReceiveMessages ? (
-                  <ChatLauncher
-                    userId={userData?._id}
-                    iconOnly
-                    className="shad-button_secondary rounded-full fill-light-900 !px-3"
+        <div className="flex-start flex-wrap gap-3 pt-2 2xl:pt-3">
+          <ShareProfileButton
+            userId={userData._id}
+            username={userData.userName}
+          />
+          {user.currentUserId ? (
+            <>
+              {isOwnProfile ? (
+                <Button
+                  className="shad-button_secondary w-36 rounded-full"
+                  onClick={() => router.push(`/profile/edit/${userData?._id}`)}
+                >
+                  Edit Profile
+                </Button>
+              ) : (
+                <>
+                  <ConnectionButton
+                    userId={userData._id}
+                    userName={userData.userName}
+                    isFollow={isFollowing}
+                    className="w-36"
                   />
-                ) : null}
-              </>
-            )}
-            <ProfileOptions
-              profileOwnerId={userData?._id}
-              userName={userData?.userName}
-            />
-          </div>
-        ) : null}
+
+                  {visibility.canReceiveMessages ? (
+                    <ChatLauncher
+                      userId={userData?._id}
+                      iconOnly
+                      className="shad-button_secondary rounded-full fill-light-900 !px-3"
+                    />
+                  ) : null}
+                </>
+              )}
+              <ProfileOptions
+                profileOwnerId={userData?._id}
+                userName={userData?.userName}
+              />
+            </>
+          ) : null}
+        </div>
       </section>
 
       <section className="flex items-start justify-between">

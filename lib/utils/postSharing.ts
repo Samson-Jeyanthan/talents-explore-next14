@@ -1,4 +1,9 @@
-export type SharedPost = { id: string; title: string };
+// Profile shares use the same conversation picker and editable draft as posts.
+export type SharedPost = {
+  id: string;
+  title: string;
+  profileUsername?: string;
+};
 type PostShareData = { title: string; url: string };
 type ShareBrowser = {
   share?: (data: PostShareData) => Promise<void>;
@@ -9,6 +14,20 @@ type ShareBrowser = {
 export function readSharedPost(
   params: Record<string, string | string[] | undefined>,
 ): SharedPost | undefined {
+  if (params.shareProfile !== undefined) {
+    if (
+      typeof params.shareProfile !== "string" ||
+      !/^[a-f\d]{24}$/i.test(params.shareProfile) ||
+      typeof params.shareUsername !== "string" ||
+      !validProfileUsername(params.shareUsername)
+    )
+      return;
+    return {
+      id: params.shareProfile,
+      title: `@${params.shareUsername}`,
+      profileUsername: params.shareUsername,
+    };
+  }
   if (
     typeof params.sharePost !== "string" ||
     !/^[a-f\d]{24}$/i.test(params.sharePost)
@@ -24,6 +43,11 @@ export function readSharedPost(
 }
 
 export function postShareParams(post: SharedPost) {
+  if (post.profileUsername !== undefined)
+    return new URLSearchParams({
+      shareProfile: post.id,
+      shareUsername: post.profileUsername,
+    }).toString();
   return new URLSearchParams({
     sharePost: post.id,
     shareTitle: post.title,
@@ -36,10 +60,33 @@ export function getPostShareData(origin: string, post: SharedPost) {
   const base = new URL(origin);
   if (!["http:", "https:"].includes(base.protocol))
     throw new Error("This post cannot be shared.");
+  if (post.profileUsername !== undefined) {
+    if (!validProfileUsername(post.profileUsername))
+      throw new Error("This profile cannot be shared.");
+    return {
+      title: `@${post.profileUsername}`,
+      url: `${base.origin}/profile/${encodeURIComponent(post.profileUsername)}/${post.id}`,
+    };
+  }
   return {
     title: post.title.trim().slice(0, 300) || "Talents Explore post",
     url: `${base.origin}/post/${post.id}`,
   };
+}
+
+function validProfileUsername(value: string) {
+  return (
+    value.length > 0 &&
+    value.length <= 100 &&
+    value.trim() === value &&
+    !/[\s/\\?#]/.test(value) &&
+    !Array.from(value).some(
+      (character) =>
+        character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
+    ) &&
+    value !== "." &&
+    value !== ".."
+  );
 }
 
 export async function copyPostLink(
@@ -86,5 +133,7 @@ export function removeShareParams(href: string) {
   const url = new URL(href);
   url.searchParams.delete("sharePost");
   url.searchParams.delete("shareTitle");
+  url.searchParams.delete("shareProfile");
+  url.searchParams.delete("shareUsername");
   return `${url.pathname}${url.search}${url.hash}`;
 }
