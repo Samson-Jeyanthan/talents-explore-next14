@@ -28,6 +28,8 @@ import { validatePostFile } from "@/lib/utils/postMedia";
 import { useRouter } from "next/navigation";
 import { Footer } from "../widgets";
 import { townOptions } from "@/lib/utils/towns";
+import type { CreditDraft } from "@/components/inputs/CreditTagInput";
+import type { ToolDraft } from "@/components/inputs/UsedToolsInput";
 
 interface Props {
   langData: any;
@@ -87,6 +89,27 @@ const ParentCreatePostShareForm = ({
   const { user } = useUserContext();
   const [page, setPage] = useState(0);
   const [processingMedia, setProcessingMedia] = useState(false);
+  const [creditDraft, setCreditDraft] = useState<CreditDraft>({
+    creditTitle: "", peopleTag: [],
+  });
+  const [toolDraft, setToolDraft] = useState<ToolDraft>({
+    toolName: "", level: "",
+  });
+  const [showDraftError, setShowDraftError] = useState(false);
+  const unfinished = [
+    creditDraft.creditTitle || creditDraft.peopleTag.length ? "credit" : "",
+    toolDraft.toolName || toolDraft.level ? "tool" : "",
+  ].filter(Boolean);
+  const draftMessage = unfinished.length
+    ? `Add or clear your unfinished ${unfinished.join(" and ")} ${unfinished.length > 1 ? "entries" : "entry"} before publishing or saving changes.`
+    : "";
+  function checkDrafts() {
+    if (!draftMessage) return true;
+    setPage(1);
+    setShowDraftError(true);
+    toast.error(draftMessage);
+    return false;
+  }
   const [uploadStatus, setUploadStatus] = useState("Uploading Post");
   const uploadedFiles = useRef(new WeakMap<File, UploadedFile>());
   const townRequest = useRef(0);
@@ -272,6 +295,14 @@ const ParentCreatePostShareForm = ({
   };
 
   async function onSubmit(values: z.infer<typeof createPostShareValidation>) {
+    if (!checkDrafts()) return;
+    if (values.credit.length && values.isCreditWork !== "true") {
+      const message = "Choose Credit Work to include your added credits, or remove those credits before selecting Full Ownership.";
+      setPage(1);
+      form.setError("isCreditWork", { type: "manual", message });
+      toast.error(message);
+      return;
+    }
     if (processingMedia) {
       toast.error("Please finish selecting your media first.");
       return;
@@ -495,7 +526,15 @@ const ParentCreatePostShareForm = ({
       ),
     },
     {
-      form: <CreatePostCreditForm form={form} />,
+      form: (
+        <CreatePostCreditForm
+          form={form}
+          creditDraft={creditDraft}
+          onCreditDraftChange={setCreditDraft}
+          toolDraft={toolDraft}
+          onToolDraftChange={setToolDraft}
+        />
+      ),
     },
   ];
 
@@ -538,11 +577,19 @@ const ParentCreatePostShareForm = ({
             {postForm[page].form}
 
             <footer className="mt-5 flex w-full flex-col gap-5">
+              {showDraftError && draftMessage && (
+                <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                  {draftMessage}
+                </p>
+              )}
               {postForm.length - 1 === page ? (
                 <Button
                   type="submit"
                   disabled={form.formState.isSubmitting || processingMedia}
-                  onClick={form.handleSubmit(onSubmit, onInvalid)}
+                  onClick={() => {
+                    if (!checkDrafts()) return;
+                    return form.handleSubmit(onSubmit, onInvalid)();
+                  }}
                   className="shad-button_primary"
                 >
                   {isEditing

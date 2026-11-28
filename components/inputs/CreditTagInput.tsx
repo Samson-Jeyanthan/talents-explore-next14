@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { ToolTip } from "../others";
 import { Input } from "../ui/input";
 import UserTagAndSearch from "./UserTagAndSearch";
@@ -14,19 +14,29 @@ type ITaggedUser = {
   profileImage: string;
 };
 
+export type CreditDraft = { creditTitle: string; peopleTag: ITaggedUser[] };
+
 const CreditTagInput = ({
   fieldChange,
   values,
+  draft,
+  onDraftChange,
 }: {
   fieldChange: any;
   values: any;
+  draft?: CreditDraft;
+  onDraftChange?: Dispatch<SetStateAction<CreditDraft>>;
 }) => {
-  const [creditTag, setCreditTag] = useState({
+  const [localDraft, setLocalDraft] = useState<CreditDraft>({
     creditTitle: "",
     peopleTag: [],
   });
-  const [taggedUsers, setTaggedUsers] = useState<ITaggedUser[]>([]);
+  const creditTag = draft ?? localDraft;
+  const setCreditTag = onDraftChange ?? setLocalDraft;
+  const taggedUsers = creditTag.peopleTag;
   const [addedCredits, setAddedCredits] = useState(values || []);
+  const [error, setError] = useState("");
+  const hasDraft = !!creditTag.creditTitle || taggedUsers.length > 0;
 
   const handleSelectUserClick = ({
     _id,
@@ -40,18 +50,30 @@ const CreditTagInput = ({
       lastName,
       profileImage,
     };
-    setTaggedUsers([...taggedUsers, newTaggedUser]);
+    setCreditTag((current) => ({
+      ...current,
+      peopleTag: [...current.peopleTag, newTaggedUser],
+    }));
+    setError("");
   };
 
   const handleOkClick = () => {
+    if (!creditTag.creditTitle.trim()) {
+      setError("Enter a credit title.");
+      return;
+    }
+    if (!taggedUsers.length) {
+      setError("Tag at least one person for this credit.");
+      return;
+    }
     const newAddedCredit = {
-      creditTitle: creditTag.creditTitle,
+      creditTitle: creditTag.creditTitle.trim(),
       peopleTag: taggedUsers,
     };
     fieldChange([...addedCredits, newAddedCredit]);
     setAddedCredits([...addedCredits, newAddedCredit]);
     setCreditTag({ creditTitle: "", peopleTag: [] });
-    setTaggedUsers([]);
+    setError("");
   };
 
   const handleCreditsDelete = (index: number) => {
@@ -63,7 +85,11 @@ const CreditTagInput = ({
   };
 
   const handleTaggedUserDelete = (index: number) => {
-    setTaggedUsers((current) => current.filter((_, i) => i !== index));
+    setCreditTag((current) => ({
+      ...current,
+      peopleTag: current.peopleTag.filter((_, i) => i !== index),
+    }));
+    setError("");
   };
 
   return (
@@ -114,6 +140,7 @@ const CreditTagInput = ({
       <Input
         value={creditTag.creditTitle}
         onChange={(e) => {
+          setError("");
           setCreditTag({
             ...creditTag,
             creditTitle: e.target.value,
@@ -158,10 +185,29 @@ const CreditTagInput = ({
         isCreditTag={true}
         fieldChange={handleSelectUserClick}
       />
-      <footer className="flex w-full justify-end ">
-        <div className="teritory-button" onClick={handleOkClick}>
-          OK
-        </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
+      )}
+      {hasDraft && (
+        <p className="text-sm text-light-700">
+          This credit has not been added yet. Add it or clear the entry before publishing.
+        </p>
+      )}
+      <footer className="flex flex-wrap items-center gap-3">
+        <button type="button" className="shad-button_primary min-h-11 items-center justify-center rounded-lg px-4 font-semibold !text-white" onClick={handleOkClick}>
+          Add credit
+        </button>
+        <button
+          type="button"
+          disabled={!hasDraft}
+          className="min-h-11 px-2 text-sm text-light-850 underline underline-offset-4 disabled:opacity-50"
+          onClick={() => {
+            setCreditTag({ creditTitle: "", peopleTag: [] });
+            setError("");
+          }}
+        >
+          Clear credit entry
+        </button>
       </footer>
     </div>
   );

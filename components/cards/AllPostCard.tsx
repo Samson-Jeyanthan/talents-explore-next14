@@ -1,4 +1,4 @@
-import LinkedText from "@/components/others/LinkedText";
+import ExpandableDescription from "@/components/others/ExpandableDescription";
 import { IPost } from "@/types/post.types";
 import { MotionDiv } from "../others/MotionDiv";
 import Image from "next/image";
@@ -91,9 +91,10 @@ function AllPostCard({ allPostCard, index }: Prop) {
         <p className="py-1 text-xs text-light-500">
           {allPostCard.numberOfRating} Ratings
         </p>
-        <p className="line-clamp-3 text-ellipsis text-justify text-xs text-light-500 first-letter:capitalize 2xl:text-sm">
-          <LinkedText text={allPostCard.about.description} />
-        </p>
+        <ExpandableDescription
+          text={allPostCard.about.description}
+          className="text-justify text-xs text-light-500 first-letter:capitalize 2xl:text-sm"
+        />
         <Link
           href={postLink}
           className="inline-flex min-h-10 w-fit items-center gap-1 text-sm font-medium text-blue-600 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 dark:text-blue-400"

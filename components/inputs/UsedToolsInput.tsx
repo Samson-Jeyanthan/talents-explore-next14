@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Dispatch, type SetStateAction } from "react";
 import { Input } from "../ui/input";
 import {
   Select,
@@ -13,23 +13,39 @@ import { LEVEL_VALUES } from "@/constants";
 import { MdClose } from "react-icons/md";
 import { ToolTip } from "../others";
 
+export type ToolDraft = { toolName: string; level: string };
+
 const UsedToolsInput = ({
   fieldChange,
   values,
+  draft,
+  onDraftChange,
 }: {
   fieldChange: any;
   values: any;
+  draft?: ToolDraft;
+  onDraftChange?: Dispatch<SetStateAction<ToolDraft>>;
 }) => {
-  const [tools, setTools] = useState({
+  const [localDraft, setLocalDraft] = useState<ToolDraft>({
     toolName: "",
     level: "",
   });
+  const tools = draft ?? localDraft;
+  const setTools = onDraftChange ?? setLocalDraft;
   const [addedTools, setAddedTools] = useState(values || []);
+  const [error, setError] = useState("");
+  const hasDraft = !!tools.toolName || !!tools.level;
 
   const handleOkClick = () => {
-    fieldChange([...addedTools, tools]);
-    setAddedTools([...addedTools, tools]);
+    if (!tools.toolName.trim()) {
+      setError("Enter a tool name.");
+      return;
+    }
+    const entry = { ...tools, toolName: tools.toolName.trim() };
+    fieldChange([...addedTools, entry]);
+    setAddedTools([...addedTools, entry]);
     setTools({ toolName: "", level: "" });
+    setError("");
   };
 
   const handleToolsDelete = (index: number) => {
@@ -53,7 +69,7 @@ const UsedToolsInput = ({
             className="flex w-max items-center justify-between gap-4 rounded-full bg-dark-400 px-3 py-2 text-sm text-light-500"
           >
             <p>
-              {tool.toolName}&nbsp;-&nbsp;{tool.level}
+              {tool.toolName}{tool.level ? ` - ${tool.level}` : ""}
             </p>
             <span className="cursor-pointer text-light-500 hover:text-light-900">
               <MdClose onClick={() => handleToolsDelete(index)} />
@@ -65,6 +81,7 @@ const UsedToolsInput = ({
         <Input
           value={tools.toolName}
           onChange={(e) => {
+            setError("");
             setTools({
               ...tools,
               toolName: e.target.value,
@@ -77,6 +94,7 @@ const UsedToolsInput = ({
         <Select
           value={tools.level as string}
           onValueChange={(_id: string) => {
+            setError("");
             setTools({
               ...tools,
               level: _id,
@@ -108,10 +126,29 @@ const UsedToolsInput = ({
           </SelectContent>
         </Select>
       </div>
-      <footer className="flex w-full justify-end ">
-        <div className="teritory-button" onClick={handleOkClick}>
-          OK
-        </div>
+      {error && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
+      )}
+      {hasDraft && (
+        <p className="text-sm text-light-700">
+          This tool has not been added yet. Add it or clear the entry before publishing.
+        </p>
+      )}
+      <footer className="flex flex-wrap items-center gap-3">
+        <button type="button" className="shad-button_primary min-h-11 items-center justify-center rounded-lg px-4 font-semibold !text-white" onClick={handleOkClick}>
+          Add tool
+        </button>
+        <button
+          type="button"
+          disabled={!hasDraft}
+          className="min-h-11 px-2 text-sm text-light-850 underline underline-offset-4 disabled:opacity-50"
+          onClick={() => {
+            setTools({ toolName: "", level: "" });
+            setError("");
+          }}
+        >
+          Clear tool entry
+        </button>
       </footer>
     </div>
   );

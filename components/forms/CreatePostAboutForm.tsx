@@ -32,7 +32,7 @@ const CreatePostAboutForm = ({
     .split(/[\s,]+/)
     .filter((tag: string) => /^#[^#\s,]+$/.test(tag));
   return (
-    <form className="flex w-full flex-col gap-6">
+    <form className="flex w-full flex-col gap-6" onSubmit={(event) => event.preventDefault()}>
       <div className="flex w-full flex-col gap-2">
         {!isPost && (
           <div className="mb-4 flex w-full items-center gap-4 rounded-lg border border-solid border-dark-300 p-4">

@@ -243,7 +243,7 @@ function AdvertisementForm() {
             <DateField form={form} name="finishDate" label="Finish Date" min={startDate || today()} />
           </div>
           <TextArea form={form} formLabel="Any Further Relevant Details" inputName="furtherDetails" placeholder="Any Further Relevant Details" className="min-h-32" />
-          <SubmitButton loading={form.formState.isSubmitting} label="Submit Request" accent="advertisement" />
+          <RequestFormActions loading={form.formState.isSubmitting} onClear={() => form.reset()} accent="advertisement" />
           </form>
         </Form>
       </RequestFormShell>
@@ -295,7 +295,7 @@ function PaidPromotionForm() {
           <FormInput form={form} formLabel="Expected pay per post" inputName="expectedPayPerPost" inputType="number" placeholder="Expected pay per post" />
           <TextArea form={form} formLabel="Followers in different platforms" inputName="followersByPlatform" placeholder="Followers in different platforms - please state" className="min-h-32" />
           <TextArea form={form} formLabel="Social media links" inputName="socialMediaLinks" placeholder="Social media links of all platforms" className="min-h-32" />
-          <SubmitButton loading={form.formState.isSubmitting} label="Submit Request" accent="paid-promotions" />
+          <RequestFormActions loading={form.formState.isSubmitting} onClear={() => form.reset()} accent="paid-promotions" />
           </form>
         </Form>
       </RequestFormShell>
@@ -303,8 +303,18 @@ function PaidPromotionForm() {
   );
 }
 
-function SubmitButton({ loading, label, accent }: { loading: boolean; label: string; accent: Feature }) {
+function RequestFormActions({ loading, onClear, accent }: { loading: boolean; onClear: () => void; accent: Feature }) {
   return (
+    <div className="grid gap-3 sm:grid-cols-2">
+    <Button
+      type="button"
+      variant="outline"
+      disabled={loading}
+      onClick={onClear}
+      className="mt-1 w-full rounded-2xl border-dark-400 bg-dark-200 py-6 text-base font-semibold text-light-900 hover:bg-dark-300"
+    >
+      Clear form
+    </Button>
     <Button
       type="submit"
       disabled={loading}
@@ -312,8 +322,9 @@ function SubmitButton({ loading, label, accent }: { loading: boolean; label: str
         accent === "advertisement" ? "bg-primary-500 hover:bg-primary-500/90" : "bg-[#B4235A] hover:bg-[#B4235A]/90"
       }`}
     >
-      {loading ? "Submitting..." : label}
+      {loading ? "Submitting..." : "Submit Request"}
     </Button>
+    </div>
   );
 }
 

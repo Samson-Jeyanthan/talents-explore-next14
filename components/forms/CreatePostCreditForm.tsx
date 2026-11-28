@@ -10,12 +10,27 @@ import {
 } from "../inputs";
 import { FormField, FormMessage } from "../ui/form";
 import { ToolTip } from "../others";
+import type { Dispatch, SetStateAction } from "react";
+import type { CreditDraft } from "../inputs/CreditTagInput";
+import type { ToolDraft } from "../inputs/UsedToolsInput";
 
-const CreatePostCreditForm = ({ form }: any) => {
+const CreatePostCreditForm = ({
+  form,
+  creditDraft,
+  onCreditDraftChange,
+  toolDraft,
+  onToolDraftChange,
+}: {
+  form: any;
+  creditDraft: CreditDraft;
+  onCreditDraftChange: Dispatch<SetStateAction<CreditDraft>>;
+  toolDraft: ToolDraft;
+  onToolDraftChange: Dispatch<SetStateAction<ToolDraft>>;
+}) => {
   return (
     <form
       className="flex w-full flex-col gap-6"
-      // onSubmit={(e) => e.preventDefault()}
+      onSubmit={(event) => event.preventDefault()}
     >
       <div className="flex flex-col gap-2 border-y border-dark-400 py-4 text-light-800">
         <p className="mb-1 text-sm">
@@ -37,6 +52,8 @@ const CreatePostCreditForm = ({ form }: any) => {
           <CreditTagInput
             fieldChange={field.onChange}
             values={form.getValues("credit")}
+            draft={creditDraft}
+            onDraftChange={onCreditDraftChange}
           />
         )}
       />
@@ -75,6 +92,8 @@ const CreatePostCreditForm = ({ form }: any) => {
           <UsedToolsInput
             fieldChange={field.onChange}
             values={form.getValues("toolsUsed")}
+            draft={toolDraft}
+            onDraftChange={onToolDraftChange}
           />
         )}
       />

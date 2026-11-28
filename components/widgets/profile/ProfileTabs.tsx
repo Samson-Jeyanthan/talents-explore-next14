@@ -51,7 +51,7 @@ const ProfileTabs = ({
             key={tab.title}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative shrink-0 rounded-full px-3 py-2 first:ml-auto last:mr-auto sm:px-4",
+              "relative shrink-0 rounded-full px-3 py-2 first:ml-auto last:mr-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 sm:px-4",
               tabClassName,
             )}
             style={{
@@ -64,14 +64,14 @@ const ProfileTabs = ({
                 layoutId="clickedbutton"
                 transition={{ type: "spring", bounce: 0.3, duration: 0.6 }}
                 className={cn(
-                  "absolute inset-0 bg-dark-300 dark:bg-dark-300 rounded-full",
+                  "absolute inset-0 rounded-full border border-primary-500 bg-primary-500/10",
                   activeTabClassName,
                 )}
               />
             )}
             <span
               className={cn(
-                `${isActive ? "text-light-900" : "text-light-600"} relative block text-sm w-max`,
+                `${isActive ? "font-semibold text-primary-500" : "text-light-600"} relative block text-sm w-max`,
               )}
             >
               {tab.title}

@@ -397,16 +397,16 @@ function FeedbackForm({ currentUser }: { currentUser: any }) {
           <p className="pt-2 text-sm font-medium text-light-900">Feedback</p>
           <TextArea
             form={form}
-            formLabel="What is working well?"
+            formLabel="What is working well? (Positives)"
             inputName="workingWell"
-            placeholder="What is working well?"
+            placeholder="What is working well? (Positives)"
             className="min-h-28"
           />
           <TextArea
             form={form}
-            formLabel="What could be improved or added?"
+            formLabel="What could be improved or added? (Negatives)"
             inputName="improvements"
-            placeholder="What could be improved or added?"
+            placeholder="What could be improved or added? (Negatives)"
             className="min-h-28"
           />
           <AttachmentField file={attachment} onChange={setAttachment} />
