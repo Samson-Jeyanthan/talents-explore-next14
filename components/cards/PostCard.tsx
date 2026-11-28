@@ -13,7 +13,7 @@ import SharePostButton from "@/components/buttons/SharePostButton";
 import { PostFeedCarousel } from "../widgets";
 import { StarRating } from "../inputs";
 import { CommentModal, SaveCollectionModal } from "../modals";
-import { getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
+import { getPostVisibilityState } from "@/lib/utils/profilePrivacy";
 import { getPostType } from "@/lib/utils/postEditing";
 import { usePathname } from "next/navigation";
 
@@ -32,8 +32,8 @@ const PostCard = ({ postFeedCard, index }: Props) => {
   const postLink = `/post/${postFeedCard._id}`;
   const userProfile = `/profile/${postFeedCard.author.userName}/${postFeedCard.author._id}`;
   const { user } = useUserContext();
-  const visibility = getProfileVisibilityState(
-    postFeedCard.author,
+  const visibility = getPostVisibilityState(
+    postFeedCard,
     user.currentUserId === postFeedCard.author._id,
   );
   return (

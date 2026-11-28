@@ -40,14 +40,13 @@ export default function UserTagAndSearch({
   useEffect(() => {
     setActive(-1);
   }, [query, result.items]);
-  const items =
-    isTag && !isCreditTag
-      ? result.items.filter(
-          (item) => !tagged.some((tag) => tag._id === item._id),
-        )
-      : result.items;
+  const items = result.items.filter((item) =>
+    !isTag || (item.canMention !== false &&
+      (isCreditTag || !tagged.some((tag) => tag._id === item._id))),
+  );
   const show = focused && !!query.trim();
   function select(item: PeopleResult) {
+    if (isTag && item.canMention === false) return;
     if (isTag) {
       const tag = {
         _id: item._id,

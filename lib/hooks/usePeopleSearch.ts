@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { searchPeopleTag } from "@/actions/search.action";
+import { privacyBoolean } from "@/lib/utils/profilePrivacy";
 
 export interface PeopleResult {
   _id: string;
@@ -9,6 +10,7 @@ export interface PeopleResult {
   firstName: string;
   lastName: string;
   profileImage: string | null;
+  canMention?: boolean;
 }
 export function usePeopleSearch(query: string, viewerId?: string) {
   const [items, setItems] = useState<PeopleResult[]>([]);
@@ -64,6 +66,7 @@ export function usePeopleSearch(query: string, viewerId?: string) {
                 text(item.personalInfo?.profileImage) ||
                 text(item.profileImage) ||
                 null,
+              canMention: privacyBoolean(item.permissions?.canMention ?? item.permissions?.canTag ?? item.canMention),
             })),
         );
       } catch {

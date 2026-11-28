@@ -16,7 +16,7 @@ import {
 import { getSession } from "@/lib/session";
 import { EmblaOptionsType } from "embla-carousel";
 import { getCurrentChatUserAction } from "@/actions/chat.action";
-import { getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
+import { getPostVisibilityState } from "@/lib/utils/profilePrivacy";
 import { redirect } from "next/navigation";
 
 export const revalidate = 1800;
@@ -64,8 +64,8 @@ async function Post({ params }: TPostURLProps) {
   }
 
   const isOwnProfile = currentUser?._id === data?.author?._id;
-  const visibility = getProfileVisibilityState(
-    data?.author || data,
+  const visibility = getPostVisibilityState(
+    data,
     isOwnProfile,
   );
 

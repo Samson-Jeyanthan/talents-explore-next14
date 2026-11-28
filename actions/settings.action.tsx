@@ -6,6 +6,9 @@ import { isRedirectError } from "next/dist/client/components/redirect";
 import { getUserPersonalInfoAction } from "./auth.action";
 import { deleteCurrentAccountAction } from "./account-deletion.action";
 import { changePasswordRequestValidation } from "@/lib/validations/password.validation";
+import { revalidatePath } from "next/cache";
+import { privacyReadValidation, privacyUpdateValidation, socialPrivacyUpdateValidation } from "@/lib/utils/privacy-settings";
+import { socialLinkType } from "@/lib/utils/profilePrivacy";
 
 type PrivacyPayload = Record<string, any>;
 
@@ -200,17 +203,25 @@ export async function getPrivacySettingsAction(accessToken?: string) {
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/user/privacy`,
       {
         headers: getAuthHeaders(token),
+        timeout: 15000,
       },
     );
 
-    return response.data?.status === "7400"
-      ? response.data?.response || null
-      : null;
+    const parsed = privacyReadValidation.safeParse(response.data?.response);
+    return response.data?.status === "7400" && parsed.success ? parsed.data : null;
   } catch (error) {
     if (isRedirectError(error)) throw error;
     console.error("getPrivacySettingsAction failed:", error);
     return null;
   }
+}
+
+function invalidatePrivacy() {
+  revalidatePath("/settings/[[...slug]]", "page");
+  revalidatePath("/profile/[username]/[userId]", "layout");
+  revalidatePath("/home");
+  revalidatePath("/share-feed");
+  revalidatePath("/explore", "layout");
 }
 
 export async function updatePrivacySettingsAction(payload: PrivacyPayload) {
@@ -224,14 +235,18 @@ export async function updatePrivacySettingsAction(payload: PrivacyPayload) {
       };
     }
 
+    const parsed = privacyUpdateValidation.safeParse(payload);
+    if (!parsed.success) return { status: "7401", message: "Choose valid privacy settings." };
     const response = await axios.put(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/user/privacy`,
-      payload,
+      parsed.data,
       {
         headers: getAuthHeaders(token),
+        timeout: 15000,
       },
     );
 
+    if (response.data?.status === "7400") invalidatePrivacy();
     return response.data;
   } catch (error) {
     if (isRedirectError(error)) throw error;
@@ -252,14 +267,24 @@ export async function updateSocialLinksPrivacyAction(payload: any[]) {
       };
     }
 
+    const parsed = socialPrivacyUpdateValidation.safeParse(payload);
+    const links = Array.isArray(user?.morePersonalInfo?.socialLinks) ? user.morePersonalInfo.socialLinks : [];
+    if (!parsed.success || !parsed.data.every((entry) => {
+      const type = socialLinkType(entry);
+      return ["facebook", "instagram", "linkedin"].includes(type) && links.some((link: any) =>
+        socialLinkType(link) === type && link.url === entry.url && (link.type || type) === entry.type,
+      );
+    })) return { status: "7401", message: "Connect this social link in Edit Profile before changing visibility." };
     const response = await axios.put(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/user/privacy/socialLinks`,
-      payload,
+      parsed.data,
       {
         headers: getAuthHeaders(token),
+        timeout: 15000,
       },
     );
 
+    if (response.data?.status === "7400") invalidatePrivacy();
     return response.data;
   } catch (error) {
     if (isRedirectError(error)) throw error;

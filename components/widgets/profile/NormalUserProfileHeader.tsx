@@ -60,10 +60,10 @@ const NormalUserProfileHeader = ({
           <h1 className="text-4xl font-semibold text-light-900">
             @{userData?.userName}
           </h1>
-          <p className="flex-start gap-1 text-sm text-light-900">
+          {visibility.canViewProfile && <p className="flex-start gap-1 text-sm text-light-900">
             {userData?.personalInfo?.professional}
-          </p>
-          {userData?.personalInfo?.shortBio && (
+          </p>}
+          {visibility.canViewProfile && userData?.personalInfo?.shortBio && (
             <p className="w-96 text-xs text-light-600">
               <LinkedText text={userData?.personalInfo?.shortBio} />
             </p>

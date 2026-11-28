@@ -20,6 +20,12 @@ async function Overview({ params }: TProfileURLProps) {
 
   const isTalent = userData?.isTalent;
 
+  if (!visibility.canViewProfile) return (
+    <p className="w-full rounded-3xl border border-dark-300 p-6 text-center text-light-700">
+      This profile is private for your current visibility level.
+    </p>
+  );
+
   return (
     <section className="flex w-full max-w-screen-xl gap-3 overflow-x-hidden text-light-850">
       <div

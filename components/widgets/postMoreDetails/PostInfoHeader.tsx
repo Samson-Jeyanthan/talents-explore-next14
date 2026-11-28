@@ -10,7 +10,7 @@ import Link from "next/link";
 import React from "react";
 import { FaLocationDot } from "react-icons/fa6";
 import { IoCalendar } from "react-icons/io5";
-import { getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
+import { canViewBooleanField, getPostVisibilityState } from "@/lib/utils/profilePrivacy";
 import { getPostType } from "@/lib/utils/postEditing";
 
 type Props = {
@@ -20,10 +20,12 @@ type Props = {
 
 const PostInfoHeader = ({ postData, viewerId }: Props) => {
   const author = postData?.author || {};
-  const visibility = getProfileVisibilityState(
-    author,
-    !!viewerId && viewerId === author._id,
-  );
+  const isOwnPost = !!viewerId && viewerId === author._id;
+  const visibility = getPostVisibilityState(postData, isOwnPost);
+  const name = [
+    canViewBooleanField(author, "firstName", isOwnPost) ? author.firstName : "",
+    canViewBooleanField(author, "lastName", isOwnPost) ? author.lastName : "",
+  ].filter(Boolean).join(" ") || author.userName;
   const profileLink = author?._id
     ? `/profile/${author?.userName}/${author?._id}`
     : "#";
@@ -79,7 +81,7 @@ const PostInfoHeader = ({ postData, viewerId }: Props) => {
               {author?._id ? (
                 <>
                   <Link href={profileLink} className="text-xl font-medium">
-                    {author?.firstName} {author?.lastName}
+                    {name}
                   </Link>
                   <Link href={profileLink} className="text-sm">
                     @{author?.userName}

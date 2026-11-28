@@ -256,7 +256,7 @@ test("private profiles, posts and credits never request the feed", async () => {
   for (const [kind, privacy] of [
     ["all", { profileView: "NO_ONE" }],
     ["all", { postView: "NO_ONE" }],
-    ["credit", { postShare: "NO_ONE" }],
+    ["credit", { postView: "NO_ONE" }],
     ["all", { postView: "FOLLOW" }],
   ]) {
     const h = api([ok(viewer()), ok(target(privacy))]);

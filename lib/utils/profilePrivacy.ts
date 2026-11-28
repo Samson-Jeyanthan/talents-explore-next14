@@ -3,12 +3,45 @@ import { followFlag } from "./connections";
 type VisibilityValue = "NO_ONE" | "FOLLOW" | "EVERY_ONE" | string | undefined;
 
 function getPrivacySource(userData: any) {
-  return (
-    userData?.privacySettings ||
-    userData?.privacy ||
-    userData?.profilePrivacy ||
-    {}
-  );
+  return { ...userData?.profilePrivacy, ...userData?.privacy, ...userData?.privacySettings };
+}
+
+export function privacyBoolean(value: unknown, fallback = true): boolean {
+  if (value === true || value === 1 || value === "1") return true;
+  if (value === false || value === 0 || value === "0") return false;
+  if (typeof value === "string") {
+    if (value.trim().toLowerCase() === "true") return true;
+    if (value.trim().toLowerCase() === "false") return false;
+  }
+  return fallback;
+}
+
+function settingAllows(userData: any, key: string): boolean {
+  const value = getPrivacySource(userData)?.[key] ?? userData?.[`${key}Visibility`];
+  if (value == null || value === "") return true;
+  if (value === "NO_ONE") return false;
+  if (value === "EVERY_ONE") return true;
+  if (value === "FOLLOW") return followFlag(userData?.isFollowing ?? userData?.isFollow);
+  return privacyBoolean(value, false);
+}
+
+export function socialLinkType(link: any): string {
+  const raw = String(link?.type || link?.platform || link?.name || link?.label || "").trim().toLowerCase();
+  if (raw.includes("face")) return "facebook";
+  if (raw.includes("insta")) return "instagram";
+  if (raw.includes("linked")) return "linkedin";
+  try {
+    const host = new URL(link?.url).hostname.toLowerCase().replace(/^www\./, "");
+    for (const type of ["facebook", "instagram", "linkedin"])
+      if (host === `${type}.com` || host.endsWith(`.${type}.com`)) return type;
+  } catch {}
+  return raw;
+}
+
+export function socialLinkVisible(link: any): boolean {
+  for (const key of ["show", "isShow", "visible"])
+    if (link?.[key] != null) return privacyBoolean(link[key]);
+  return true;
 }
 
 export function canViewBooleanField(
@@ -20,14 +53,7 @@ export function canViewBooleanField(
     return true;
   }
 
-  const privacy = getPrivacySource(userData);
-  const value = privacy?.[key];
-
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  return true;
+  return canViewByVisibility(userData, "profileView", false) && privacyBoolean(getPrivacySource(userData)?.[key]);
 }
 
 export function canViewByVisibility(
@@ -39,49 +65,36 @@ export function canViewByVisibility(
     return true;
   }
 
-  const privacy = getPrivacySource(userData);
   const permissionKeys: Record<string, string[]> = {
+    profileView: ["canViewProfile"],
+    postView: ["canViewPosts", "canViewPost"],
     followers: ["canViewFollowers", "canSeeFollowers"],
     followings: ["canViewFollowing", "canViewFollowings", "canSeeFollowing"],
     profileRating: ["canViewProfileRatings", "canViewRatings"],
     postRating: ["canRatePosts", "canRatePost"],
+    postComments: ["canComment", "canCommentOnPosts", "canCommentPost"],
+    mention: ["canMention", "canTag"],
   };
   for (const name of permissionKeys[key] || []) {
     const permission = userData?.permissions?.[name];
     if (permission !== undefined && permission !== null)
-      return followFlag(permission);
+      return privacyBoolean(permission, false);
   }
-  const value = (
-    permissionKeys[key]
-      ? userData?.permissions?.[key] ??
-        privacy?.[key] ??
-        userData?.[`${key}Visibility`]
-      : privacy?.[key]
-  ) as VisibilityValue;
-
-  if (!value) {
-    return true;
-  }
-
-  if (value === "NO_ONE") {
-    return false;
-  }
-
-  if (value === "FOLLOW") {
-    return followFlag(userData?.isFollowing);
-  }
-
-  return true;
+  const direct = userData?.permissions?.[key] as VisibilityValue | boolean;
+  if (direct != null && !["NO_ONE", "FOLLOW", "EVERY_ONE"].includes(String(direct)))
+    return privacyBoolean(direct, false);
+  return settingAllows(direct != null ? { ...userData, privacySettings: { ...getPrivacySource(userData), [key]: direct } } : userData, key);
 }
 
 export function getVisibleSocialLinks(userData: any, isOwnProfile: boolean) {
-  const links = userData?.morePersonalInfo?.socialLinks || [];
+  const links = Array.isArray(userData?.morePersonalInfo?.socialLinks) ? userData.morePersonalInfo.socialLinks : [];
 
   if (isOwnProfile) {
     return links;
   }
 
-  return links.filter((link: any) => link?.show !== false);
+  if (!canViewByVisibility(userData, "profileView", false)) return [];
+  return links.filter(socialLinkVisible);
 }
 
 export function getProfileVisibilityState(
@@ -93,38 +106,37 @@ export function getProfileVisibilityState(
     "profileView",
     isOwnProfile,
   );
+  const canViewPosts = canViewProfile && canViewByVisibility(userData, "postView", isOwnProfile);
   return {
     canViewProfile,
     canViewSharedLinks:
       isOwnProfile ||
       (canViewProfile &&
+        settingAllows(userData, "postShare") &&
         followFlag(
           userData?.permissions?.canShare ??
             userData?.canShare ??
             userData?.isTalent,
         )),
-    canViewPosts: canViewByVisibility(userData, "postView", isOwnProfile),
-    canViewSharedPosts: canViewByVisibility(
-      userData,
-      "postShare",
-      isOwnProfile,
-    ),
-    canViewFollowers: canViewByVisibility(userData, "followers", isOwnProfile),
-    canViewFollowings: canViewByVisibility(
+    canViewPosts,
+    // Credits are post content; postShare controls the separate Shared Links tab.
+    canViewSharedPosts: canViewPosts,
+    canViewFollowers: canViewProfile && canViewByVisibility(userData, "followers", isOwnProfile),
+    canViewFollowings: canViewProfile && canViewByVisibility(
       userData,
       "followings",
       isOwnProfile,
     ),
-    canViewProfileRatings: canViewByVisibility(
+    canViewProfileRatings: canViewProfile && canViewByVisibility(
       userData,
       "profileRating",
       isOwnProfile,
     ),
     canRateProfile:
       isOwnProfile ||
-      (userData?.permissions?.canRateProfile != null
+      (canViewProfile && (userData?.permissions?.canRateProfile != null
         ? followFlag(userData.permissions.canRateProfile)
-        : canViewByVisibility(userData, "profileRating", isOwnProfile)),
+        : settingAllows(userData, "profileRating"))),
     canRatePosts: canViewByVisibility(userData, "postRating", isOwnProfile),
     canCommentOnPosts: canViewByVisibility(
       userData,
@@ -133,6 +145,26 @@ export function getProfileVisibilityState(
     ),
     canReceiveMessages: isOwnProfile
       ? true
-      : canViewBooleanField(userData, "messageRequest", isOwnProfile),
+      : privacyBoolean(userData?.permissions?.canReceiveMessages ?? userData?.permissions?.canMessage ?? getPrivacySource(userData)?.messageRequest),
   };
+}
+
+/** Feed/detail permissions live on the post, not just on its author. */
+export function getPostVisibilityState(post: any, isOwnPost: boolean) {
+  const author = post?.author || {};
+  const permissions = { ...author.permissions, ...post?.permissions };
+  // Resolve aliases within the post first, so an author-level alias cannot
+  // override an explicit denial returned for this post.
+  for (const aliases of [
+    ["canRatePosts", "canRatePost"],
+    ["canComment", "canCommentOnPosts", "canCommentPost"],
+  ]) {
+    const key = aliases.find((name) => post?.permissions?.[name] != null);
+    if (key) permissions[aliases[0]] = post.permissions[key];
+  }
+  return getProfileVisibilityState({
+    ...author,
+    privacySettings: { ...getPrivacySource(author), ...getPrivacySource(post) },
+    permissions,
+  }, isOwnPost);
 }

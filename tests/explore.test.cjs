@@ -519,6 +519,7 @@ function people() {
     "lib/hooks/usePeopleSearch.ts",
     {
       react: state.react,
+      "@/lib/utils/profilePrivacy": load("lib/utils/profilePrivacy.ts", { "./connections": load("lib/utils/connections.ts") }),
       "@/actions/search.action": {
         searchPeopleTag: async (...args) => {
           calls.push(args);

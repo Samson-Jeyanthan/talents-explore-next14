@@ -476,6 +476,7 @@ test("settings confirmation stays open on failure, blocks duplicates, and clears
   const Component = load(
     "components/widgets/settings/SettingsScreen.tsx",
     {
+      "@/lib/utils/profilePrivacy": load("lib/utils/profilePrivacy.ts", { "./connections": load("lib/utils/connections.ts", {}) }),
       react: {
         ...host.react,
         useEffect() {},

@@ -51,6 +51,10 @@ export default async function SettingsPage({ params }: Props) {
       : Promise.resolve(null),
   ]);
 
+  if (slugPath.startsWith("privacy") && initialPrivacy == null) {
+    throw new Error("Unable to load your privacy settings. Please try again.");
+  }
+
   return (
     <SettingsScreen
       slugPath={slugPath}

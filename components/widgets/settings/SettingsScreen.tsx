@@ -4,7 +4,6 @@ import LinkedText from "@/components/others/LinkedText";
 import Link from "next/link";
 import {
   useEffect,
-  useMemo,
   useRef,
   useState,
   useTransition,
@@ -42,6 +41,7 @@ import PromotionRequests from "./PromotionRequests";
 import SupportFeedback from "./SupportFeedback";
 import AppearanceSettings from "@/components/options/AppearanceSettings";
 import BrowserPushSettings from "./BrowserPushSettings";
+import { privacyBoolean, socialLinkType, socialLinkVisible } from "@/lib/utils/profilePrivacy";
 
 type Props = {
   slugPath: string;
@@ -154,14 +154,14 @@ function normalizeNotification(initialNotification: any): NotificationState {
 
 function normalizePrivacy(initialPrivacy: any) {
   return {
-    firstName: Boolean(initialPrivacy?.firstName),
-    lastName: Boolean(initialPrivacy?.lastName),
-    gender: Boolean(initialPrivacy?.gender),
-    dob: Boolean(initialPrivacy?.dob),
-    location: Boolean(initialPrivacy?.location),
-    language: Boolean(initialPrivacy?.language),
-    email: Boolean(initialPrivacy?.email),
-    phone: Boolean(initialPrivacy?.phone),
+    firstName: privacyBoolean(initialPrivacy?.firstName),
+    lastName: privacyBoolean(initialPrivacy?.lastName),
+    gender: privacyBoolean(initialPrivacy?.gender),
+    dob: privacyBoolean(initialPrivacy?.dob),
+    location: privacyBoolean(initialPrivacy?.location),
+    language: privacyBoolean(initialPrivacy?.language),
+    email: privacyBoolean(initialPrivacy?.email),
+    phone: privacyBoolean(initialPrivacy?.phone),
     profileView: (initialPrivacy?.profileView ||
       "EVERY_ONE") as VisibilityValue,
     postView: (initialPrivacy?.postView || "EVERY_ONE") as VisibilityValue,
@@ -174,10 +174,7 @@ function normalizePrivacy(initialPrivacy: any) {
     postRating: (initialPrivacy?.postRating || "EVERY_ONE") as VisibilityValue,
     followers: (initialPrivacy?.followers || "EVERY_ONE") as VisibilityValue,
     followings: (initialPrivacy?.followings || "EVERY_ONE") as VisibilityValue,
-    messageRequest:
-      typeof initialPrivacy?.messageRequest === "boolean"
-        ? initialPrivacy.messageRequest
-        : true,
+    messageRequest: privacyBoolean(initialPrivacy?.messageRequest),
   };
 }
 
@@ -197,10 +194,11 @@ function toApiTime(value: string) {
 }
 
 function getSocialLinkMap(currentUser: any) {
-  const links = currentUser?.morePersonalInfo?.socialLinks || [];
+  const links = Array.isArray(currentUser?.morePersonalInfo?.socialLinks) ? currentUser.morePersonalInfo.socialLinks : [];
   return links.reduce((acc: Record<string, any>, item: any) => {
-    if (item?.type) {
-      acc[item.type] = item;
+    const type = socialLinkType(item);
+    if (type) {
+      acc[type] = { ...item, type: item.type || type, show: socialLinkVisible(item) };
     }
     return acc;
   }, {});
@@ -442,6 +440,9 @@ function SwitchRow({
       </div>
       <button
         type="button"
+        role="switch"
+        aria-checked={value}
+        aria-label={title}
         disabled={disabled}
         onClick={onToggle}
         className={`relative h-7 w-12 rounded-full transition ${value ? "bg-primary-500" : "bg-dark-300"}`}
@@ -671,11 +672,24 @@ function SettingsScreen({
     starPost: false,
     starShare: false,
   });
-  const [isPending, startTransition] = useTransition();
+  const [transitionPending, startTransition] = useTransition();
+  const [privacyPending, setPrivacyPending] = useState(false);
+  const privacySaving = useRef(false);
+  const privacyGeneration = useRef(0);
+  const isPending = transitionPending || privacyPending;
+  const [socialLinkMap, setSocialLinkMap] = useState(() => getSocialLinkMap(currentUser));
 
   useEffect(() => {
-    setPrivacy(normalizePrivacy(initialPrivacy));
-  }, [initialPrivacy]);
+    const generation = privacyGeneration.current + 1;
+    privacyGeneration.current = generation;
+    privacySaving.current = false;
+    setPrivacyPending(false);
+    return () => { privacyGeneration.current = generation + 1; };
+  }, [currentUser?._id]);
+
+  useEffect(() => {
+    if (!privacySaving.current) setPrivacy(normalizePrivacy(initialPrivacy));
+  }, [initialPrivacy, currentUser?._id]);
 
   useEffect(() => {
     setNotification(normalizeNotification(initialNotification));
@@ -690,10 +704,9 @@ function SettingsScreen({
     }
   }, [slugPath]);
 
-  const socialLinkMap = useMemo(
-    () => getSocialLinkMap(currentUser),
-    [currentUser],
-  );
+  useEffect(() => {
+    if (!privacySaving.current) setSocialLinkMap(getSocialLinkMap(currentUser));
+  }, [currentUser]);
 
   const runSignedOutRedirect = async () => {
     try {
@@ -734,23 +747,47 @@ function SettingsScreen({
     });
   };
 
-  const updatePrivacy = (payload: Record<string, any>) => {
-    const previous = { ...privacy };
-    const next = { ...privacy, ...payload };
-    setPrivacy(next);
-
-    startTransition(async () => {
-      const res = await updatePrivacySettingsAction(payload);
-
-      if (!res || res.status !== "7400") {
-        setPrivacy(previous);
-        toast.error(res?.message || "Couldn't update privacy setting", {
-          duration: 4000,
-        });
+  const savePrivacyChange = async ({ action, start, success, rollback, message }: {
+    action: () => Promise<any>;
+    start?: () => void;
+    success?: () => void;
+    rollback?: () => void;
+    message: string;
+  }) => {
+    if (privacySaving.current) return;
+    privacySaving.current = true;
+    const generation = privacyGeneration.current;
+    setPrivacyPending(true);
+    start?.();
+    try {
+      const res = await action();
+      if (generation !== privacyGeneration.current) return;
+      if (res?.status !== "7400") {
+        rollback?.();
+        toast.error(res?.message || "Couldn't update privacy. Please try again.");
         return;
       }
+      success?.();
+      toast.success(message, { duration: 2000 });
+    } catch {
+      if (generation !== privacyGeneration.current) return;
+      rollback?.();
+      toast.error("Couldn't update privacy. Please try again.");
+    } finally {
+      if (generation === privacyGeneration.current) {
+        privacySaving.current = false;
+        setPrivacyPending(false);
+      }
+    }
+  };
 
-      toast.success("Privacy updated", { duration: 2000 });
+  const updatePrivacy = (payload: Record<string, any>) => {
+    const previous = { ...privacy };
+    return savePrivacyChange({
+      action: () => updatePrivacySettingsAction(payload),
+      start: () => setPrivacy({ ...previous, ...payload }),
+      rollback: () => setPrivacy(previous),
+      message: "Privacy updated",
     });
   };
 
@@ -764,19 +801,14 @@ function SettingsScreen({
       return;
     }
 
-    startTransition(async () => {
-      const res = await updateSocialLinksPrivacyAction([
+    return savePrivacyChange({
+      action: () => updateSocialLinksPrivacyAction([
         { type: socialLink.type, url: socialLink.url, show },
-      ]);
-
-      if (!res || res.status !== "7400") {
-        toast.error(res?.message || `Couldn't update ${type} visibility`, {
-          duration: 4000,
-        });
-        return;
-      }
-
-      toast.success(`${type} visibility updated`, { duration: 2000 });
+      ]),
+      success: () => setSocialLinkMap((current: Record<string, any>) => ({
+        ...current, [type]: { ...current[type], show },
+      })),
+      message: `${type} visibility updated`,
     });
   };
 
@@ -1338,7 +1370,7 @@ function SettingsScreen({
             <SwitchRow
               title="Facebook"
               value={socialLinkMap.facebook?.show === true}
-              disabled={isPending}
+              disabled={isPending || !socialLinkMap.facebook?.url}
               onToggle={() =>
                 updateSocialPrivacy(
                   "facebook",
@@ -1349,7 +1381,7 @@ function SettingsScreen({
             <SwitchRow
               title="Instagram"
               value={socialLinkMap.instagram?.show === true}
-              disabled={isPending}
+              disabled={isPending || !socialLinkMap.instagram?.url}
               onToggle={() =>
                 updateSocialPrivacy(
                   "instagram",
@@ -1360,7 +1392,7 @@ function SettingsScreen({
             <SwitchRow
               title="LinkedIn"
               value={socialLinkMap.linkedin?.show === true}
-              disabled={isPending}
+              disabled={isPending || !socialLinkMap.linkedin?.url}
               onToggle={() =>
                 updateSocialPrivacy(
                   "linkedin",
@@ -1370,15 +1402,6 @@ function SettingsScreen({
             />
           </div>
         </SectionBlock>
-
-        <ChoiceGroup
-          title="Profile View"
-          description="Control who can view your profile."
-          value={privacy.profileView}
-          options={VISIBILITY_OPTIONS}
-          disabled={isPending}
-          onChange={(value) => updatePrivacy({ profileView: value })}
-        />
 
         <ChoiceGroup
           title="Post View"
@@ -1675,6 +1698,7 @@ function SettingsScreen({
 
   return (
     <>
+      {privacyPending && <p role="status" className="px-4 text-sm text-light-500">Saving privacy settings…</p>}
       {content}
 
       <AlertDialog

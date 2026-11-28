@@ -12,6 +12,7 @@ import NotFound from "../../not-found";
 import { TProfileURLProps } from "@/types/utils.types";
 import { getProfileTabs } from "@/lib/utils/profile-tabs";
 import { getUserPersonalInfoAction } from "@/actions/auth.action";
+import { canViewBooleanField, getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
 
 export async function generateMetadata(
   { params }: TProfileURLProps,
@@ -28,12 +29,10 @@ export async function generateMetadata(
     };
   } else
     return {
-      title:
-        userData?.personalInfo?.firstName +
-        " " +
-        userData?.personalInfo?.lastName +
-        " | " +
-        "Profile",
+      title: ([
+        canViewBooleanField(userData, "firstName", false) ? userData?.personalInfo?.firstName : "",
+        canViewBooleanField(userData, "lastName", false) ? userData?.personalInfo?.lastName : "",
+      ].filter(Boolean).join(" ") || userData.userName || "User") + " | Profile",
 
       // openGraph: {
       //   images: ["/some-specific-page-image.jpg", ...previousImages],
@@ -61,6 +60,7 @@ async function layout({
   }
 
   const isTalent = userData?.isTalent;
+  const visibility = getProfileVisibilityState(userData, isOwnProfile);
   const tabs = getProfileTabs(
     userData,
     isOwnProfile,
@@ -74,6 +74,7 @@ async function layout({
         coverPhoto={userData?.personalInfo?.coverImage}
         isTalent={isTalent}
         avgRating={userData?.avgRating}
+        showRating={visibility.canViewProfileRatings}
       />
 
       <section

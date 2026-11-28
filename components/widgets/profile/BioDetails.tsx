@@ -9,6 +9,7 @@ import {
 import { TCurrentUserData, TPublicUserData } from "@/types/profile.types";
 import { FiUser } from "react-icons/fi";
 import { canViewBooleanField } from "@/lib/utils/profilePrivacy";
+import { getProfileGenderOptions } from "@/lib/utils/profile-gender";
 
 type Props = {
   userData: TCurrentUserData | TPublicUserData;
@@ -25,6 +26,9 @@ const BioDetails = ({ userData, isOwnProfile }: Props) => {
   const showLocation = canViewBooleanField(userData, "location", isOwnProfile);
   const showDob = canViewBooleanField(userData, "dob", isOwnProfile);
   const showLanguage = canViewBooleanField(userData, "language", isOwnProfile);
+  const showGender = canViewBooleanField(userData, "gender", isOwnProfile);
+  const gender = "gender" in userData.personalInfo ? userData.personalInfo.gender : undefined;
+  const genderLabel = getProfileGenderOptions(gender).find((option) => option.id === gender)?.name || gender;
   const fullName = [
     showFirstName ? userData?.personalInfo?.firstName : "",
     showLastName ? userData?.personalInfo?.lastName : "",
@@ -54,6 +58,13 @@ const BioDetails = ({ userData, isOwnProfile }: Props) => {
             <LocationIcon width="16px" height="16px" />
           </span>
           <p className="line-clamp-3 pt-2">{userData?.location}</p>
+        </div>
+      ) : null}
+
+      {showGender && genderLabel ? (
+        <div className="bio-element-wrap">
+          <span className="bio-details-icon"><FiUser /></span>
+          <p>{genderLabel}</p>
         </div>
       ) : null}
 

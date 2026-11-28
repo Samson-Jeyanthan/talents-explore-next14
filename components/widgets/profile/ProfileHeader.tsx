@@ -69,9 +69,9 @@ const ProfileHeader = ({
             <h1 className="text-[22px] font-semibold lowercase text-light-900 sm:text-3xl 2xl:text-4xl">
               @{userData?.userName}
             </h1>
-            <p className="flex-start gap-1 text-sm text-light-900">
+            {visibility.canViewProfile && <p className="flex-start gap-1 text-sm text-light-900">
               {userData?.personalInfo?.professional}
-            </p>
+            </p>}
           </div>
         </div>
         {user.currentUserId ? (
@@ -146,7 +146,7 @@ const ProfileHeader = ({
             ) : null}
           </div>
 
-          {userData?.personalInfo?.shortBio && (
+          {visibility.canViewProfile && userData?.personalInfo?.shortBio && (
             <p className="max-w-96 pl-3 text-xs text-light-600">
               <LinkedText text={userData?.personalInfo?.shortBio} />
             </p>
