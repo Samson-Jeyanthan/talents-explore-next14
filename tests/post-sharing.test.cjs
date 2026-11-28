@@ -29,6 +29,51 @@ function load(file, mocks = {}, globals = {}) {
 const sharing = load("lib/utils/postSharing.ts");
 const post = { id: "6aff08a32e63b493d0e6e337", title: "Title & details ðŸŽ¬" };
 
+for (const topPost of [false, true]) {
+  test(`${topPost ? "overview Top Posts" : "profile post tabs"} expose sharing outside the post navigation link`, () => {
+    const React = require("react");
+    const { renderToStaticMarkup } = require("react-dom/server");
+    const requests = [];
+    const Card = load(`components/cards/${topPost ? "TopPostCard" : "AllPostCard"}.tsx`, {
+      "react/jsx-runtime": require("react/jsx-runtime"),
+      "next/link": ({ children, ...props }) => React.createElement("a", props, children),
+      "next/image": ({ unoptimized, ...props }) => React.createElement("img", props),
+      "../others/MotionDiv": { MotionDiv: ({ children, className }) => React.createElement("div", { className }, children) },
+      "@/components/buttons/SharePostButton": (props) => {
+        requests.push(props);
+        return React.createElement("button", { type: "button", "aria-label": "Share post" }, props.label);
+      },
+      "@/components/others/ExpandableDescription": ({ text }) => React.createElement("p", {}, text),
+      "@/public/assets/svgs": { StarIcon: () => null, PinIcon: () => null, MultiPostIcon: () => null },
+      "react-icons/go": { GoDotFill: () => null },
+      "react-icons/fa6": { FaLocationDot: () => null },
+      "../options": { PostOptions: () => null },
+      "../others": { RenderTag: () => null },
+      "@/lib/utils/profile-feed": { profilePostThumbnail: () => "/assets/images/default-profile-cover-img.png" },
+    }).default;
+    const data = { _id: post.id, about: { title: post.title, description: "QA description" },
+      author: { _id: "111111111111111111111111" }, media: [], postRating: 4, numberOfRating: 2 };
+    const html = renderToStaticMarkup(React.createElement(Card, {
+      ...(topPost ? { userTopPostCard: data } : { allPostCard: data }), index: 0,
+    }));
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].postId, post.id);
+    assert.equal(requests[0].title, post.title);
+    assert.equal(requests[0].label, "Share");
+    assert.ok(html.includes(`href="/post/${post.id}"`));
+    assert.ok(html.includes('aria-label="Share post">Share</button>'));
+    const stack = [];
+    for (const tag of html.matchAll(/<(\/?)(a|button)\b[^>]*>/g)) {
+      if (tag[1]) assert.equal(stack.pop(), tag[2]);
+      else {
+        assert.equal(stack.includes("a"), false, "Sharing and detail links must never be nested inside a card anchor");
+        stack.push(tag[2]);
+      }
+    }
+    assert.equal(stack.length, 0);
+  });
+}
+
 test("post and shared-link sharing use the current site post route without query parameters", () => {
   const data = sharing.getPostShareData(
     "http://localhost:3000/home?q=old",

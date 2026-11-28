@@ -1,4 +1,5 @@
 import ExpandableDescription from "@/components/others/ExpandableDescription";
+import SharePostButton from "@/components/buttons/SharePostButton";
 import { IPost } from "@/types/post.types";
 import { MotionDiv } from "../others/MotionDiv";
 import Image from "next/image";
@@ -95,12 +96,20 @@ function AllPostCard({ allPostCard, index }: Prop) {
           text={allPostCard.about.description}
           className="text-justify text-xs text-light-500 first-letter:capitalize 2xl:text-sm"
         />
-        <Link
-          href={postLink}
-          className="inline-flex min-h-10 w-fit items-center gap-1 text-sm font-medium text-blue-600 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 dark:text-blue-400"
-        >
-          View details <span aria-hidden="true">→</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={postLink}
+            className="inline-flex min-h-10 w-fit items-center gap-1 text-sm font-medium text-blue-600 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 dark:text-blue-400"
+          >
+            View details <span aria-hidden="true">→</span>
+          </Link>
+          <SharePostButton
+            postId={allPostCard._id}
+            title={allPostCard.about.title}
+            label="Share"
+            className="min-h-10 px-4"
+          />
+        </div>
         <div className="mt-auto flex max-w-full flex-wrap justify-end gap-2 pt-2">
           {allPostCard.about.mainCategory && (
             <RenderTag Icon="" name={allPostCard.about.mainCategory} />

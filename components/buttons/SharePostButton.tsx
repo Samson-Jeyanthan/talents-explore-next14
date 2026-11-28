@@ -28,11 +28,13 @@ export default function SharePostButton({
   title = "Talents Explore post",
   className,
   size = "18px",
+  label,
 }: {
   postId: string;
   title?: string;
   className?: string;
   size?: string;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<{ title: string; url: string } | null>(null);
@@ -87,6 +89,7 @@ export default function SharePostButton({
           )}
         >
           <ShareIcon width={size} height={size} />
+          {label && <span>{label}</span>}
         </button>
       </DialogTrigger>
       <DialogContent className="max-w-[calc(100vw-2rem)] gap-4 rounded-2xl border border-dark-400 bg-dark-250 p-5 text-light-900 sm:max-w-md">
