@@ -8,7 +8,7 @@ import { deleteCurrentAccountAction } from "./account-deletion.action";
 import { changePasswordRequestValidation } from "@/lib/validations/password.validation";
 import { revalidatePath } from "next/cache";
 import { privacyReadValidation, privacyUpdateValidation, socialPrivacyUpdateValidation } from "@/lib/utils/privacy-settings";
-import { socialLinkType } from "@/lib/utils/profilePrivacy";
+import { socialLinkType, socialLinkVisible } from "@/lib/utils/profilePrivacy";
 
 type PrivacyPayload = Record<string, any>;
 
@@ -275,9 +275,21 @@ export async function updateSocialLinksPrivacyAction(payload: any[]) {
         socialLinkType(link) === type && link.url === entry.url && (link.type || type) === entry.type,
       );
     })) return { status: "7401", message: "Connect this social link in Edit Profile before changing visibility." };
+    // This endpoint can replace the social-links array. Merge the requested
+    // visibility into the fresh account data so other links are never removed.
+    const socialLinks = links.map((link: any) => {
+      const change = parsed.data.find((entry) =>
+        socialLinkType(entry) === socialLinkType(link) && entry.url === link.url,
+      );
+      return {
+        type: link.type || socialLinkType(link),
+        url: link.url,
+        show: change ? change.show : socialLinkVisible(link),
+      };
+    });
     const response = await axios.put(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/user/privacy/socialLinks`,
-      parsed.data,
+      socialLinks,
       {
         headers: getAuthHeaders(token),
         timeout: 15000,
@@ -285,7 +297,7 @@ export async function updateSocialLinksPrivacyAction(payload: any[]) {
     );
 
     if (response.data?.status === "7400") invalidatePrivacy();
-    return response.data;
+    return response.data?.status === "7400" ? { ...response.data, socialLinks } : response.data;
   } catch (error) {
     if (isRedirectError(error)) throw error;
     console.error("updateSocialLinksPrivacyAction failed:", error);

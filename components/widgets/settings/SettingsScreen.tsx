@@ -750,7 +750,7 @@ function SettingsScreen({
   const savePrivacyChange = async ({ action, start, success, rollback, message }: {
     action: () => Promise<any>;
     start?: () => void;
-    success?: () => void;
+    success?: (result: any) => void;
     rollback?: () => void;
     message: string;
   }) => {
@@ -767,7 +767,7 @@ function SettingsScreen({
         toast.error(res?.message || "Couldn't update privacy. Please try again.");
         return;
       }
-      success?.();
+      success?.(res);
       toast.success(message, { duration: 2000 });
     } catch {
       if (generation !== privacyGeneration.current) return;
@@ -805,9 +805,11 @@ function SettingsScreen({
       action: () => updateSocialLinksPrivacyAction([
         { type: socialLink.type, url: socialLink.url, show },
       ]),
-      success: () => setSocialLinkMap((current: Record<string, any>) => ({
-        ...current, [type]: { ...current[type], show },
-      })),
+      success: (result) => setSocialLinkMap((current: Record<string, any>) =>
+        Array.isArray(result.socialLinks)
+          ? getSocialLinkMap({ morePersonalInfo: { socialLinks: result.socialLinks } })
+          : { ...current, [type]: { ...current[type], show } },
+      ),
       message: `${type} visibility updated`,
     });
   };
@@ -1369,6 +1371,7 @@ function SettingsScreen({
           <div className="grid gap-3">
             <SwitchRow
               title="Facebook"
+              description={!socialLinkMap.facebook?.url ? "Add your Facebook link in Edit Profile to enable this setting." : undefined}
               value={socialLinkMap.facebook?.show === true}
               disabled={isPending || !socialLinkMap.facebook?.url}
               onToggle={() =>
@@ -1380,6 +1383,7 @@ function SettingsScreen({
             />
             <SwitchRow
               title="Instagram"
+              description={!socialLinkMap.instagram?.url ? "Add your Instagram link in Edit Profile to enable this setting." : undefined}
               value={socialLinkMap.instagram?.show === true}
               disabled={isPending || !socialLinkMap.instagram?.url}
               onToggle={() =>
@@ -1391,6 +1395,7 @@ function SettingsScreen({
             />
             <SwitchRow
               title="LinkedIn"
+              description={!socialLinkMap.linkedin?.url ? "Add your LinkedIn link in Edit Profile to enable this setting." : undefined}
               value={socialLinkMap.linkedin?.show === true}
               disabled={isPending || !socialLinkMap.linkedin?.url}
               onToggle={() =>

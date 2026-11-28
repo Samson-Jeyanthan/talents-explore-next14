@@ -189,6 +189,67 @@ test("social action only updates connected links belonging to the current accoun
   assert.equal((await h.actions.updateSocialLinksPrivacyAction([{ type: "facebook", url: "https://facebook.com/qa", show: false }])).status, "7400");
   assert.equal(h.calls[0][1][0].show, false);
 });
+
+test("replacement-style social API preserves every other link through independent toggles", async () => {
+  let links = [
+    { type: "facebook", url: "https://facebook.com/qa", show: true },
+    { type: "instagram", url: "https://instagram.com/qa", show: true },
+    { type: "linkedin", url: "https://linkedin.com/in/qa", show: false },
+    { type: "website", url: "https://example.com", isShow: false },
+  ];
+  const originalUrls = links.map(link => link.url);
+  const actions = load("actions/settings.action.tsx", {
+    axios: { put: async (url, payload) => {
+      assert.ok(url.endsWith("/user/privacy/socialLinks"));
+      links = plain(payload); // Model a backend that replaces its saved array.
+      return { data: { status: "7400" } };
+    } },
+    "@/lib/utils/privacy-settings": schemas, "@/lib/utils/profilePrivacy": policy,
+    "@/lib/session": { getAuthHeaders: async () => ({ Authorization: "Bearer fresh" }) },
+    "./auth.action": { getUserPersonalInfoAction: async () => ({ status: "7400", response: { _id: "one", isTalent: true, morePersonalInfo: { socialLinks: plain(links) } } }) },
+    "next/cache": { revalidatePath() {} },
+    "next/dist/client/components/redirect": { isRedirectError: () => false },
+  });
+  const toggle = async (type, show) => {
+    const link = links.find(link => link.type === type);
+    const result = await actions.updateSocialLinksPrivacyAction([{ type, url: link.url, show }]);
+    assert.equal(result.status, "7400");
+    assert.deepEqual(links.map(link => link.url), originalUrls);
+    assert.deepEqual(plain(result.socialLinks), links);
+  };
+  await toggle("facebook", false);
+  assert.deepEqual(links.map(link => link.show), [false, true, false, false]);
+  await toggle("facebook", true);
+  await toggle("linkedin", true);
+  assert.deepEqual(links.map(link => link.show), [true, true, true, false]);
+  // A newer change from another device must be preserved by the fresh read.
+  links[1].show = false;
+  await toggle("facebook", false);
+  assert.deepEqual(links.map(link => link.show), [false, false, true, false]);
+});
+
+test("settings uses the complete saved social snapshot and keeps other providers available", async () => {
+  const links = [
+    { type: "facebook", url: "https://facebook.com/qa", show: true },
+    { type: "instagram", url: "https://instagram.com/qa", show: true },
+    { type: "linkedin", url: "https://linkedin.com/in/qa", show: false },
+  ];
+  const h = screen(undefined, {}, links, async payload => {
+    const change = payload[0];
+    links.find(link => link.type === change.type).show = change.show;
+    return { status: "7400", socialLinks: plain(links) };
+  });
+  await h.control("Facebook").props.onToggle();
+  assert.equal(h.control("Facebook").props.value, false);
+  assert.equal(h.control("Instagram").props.value, true);
+  assert.equal(h.control("LinkedIn").props.disabled, false);
+  await h.control("LinkedIn").props.onToggle();
+  assert.equal(h.control("LinkedIn").props.value, true);
+  assert.equal(h.control("Instagram").props.value, true);
+  await h.control("Facebook").props.onToggle();
+  assert.equal(h.control("Facebook").props.value, true);
+  assert.equal(h.control("LinkedIn").props.value, true);
+});
 test("failed or malformed privacy reads cannot render invented editable settings", async () => {
   for (const reply of [{ status: "7401" }, { status: "7400", response: {} }, { status: "7400", response: { email: "garbage" } }]) assert.equal(await api(reply).actions.getPrivacySettingsAction(), null);
   assert.equal((await api({ status: "7400", response: { email: "false" } }).actions.getPrivacySettingsAction()).email, false);
