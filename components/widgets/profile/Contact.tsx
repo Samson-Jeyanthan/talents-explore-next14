@@ -6,13 +6,25 @@ import {
   PhoneBookIcon,
   PhoneIcon,
   SocialMediaIcon,
+  FacebookIcon,
+  InstagramIcon,
+  LinkedInIcon,
 } from "@/public/assets/svgs";
 import { TCurrentUserData, TPublicUserData } from "@/types/profile.types";
-import { FiUser } from "react-icons/fi";
 import {
   canViewBooleanField,
   getVisibleSocialLinks,
+  socialLinkType,
 } from "@/lib/utils/profilePrivacy";
+
+const socialIcons: Record<
+  string,
+  { Icon: typeof FacebookIcon; label: string }
+> = {
+  facebook: { Icon: FacebookIcon, label: "Facebook" },
+  instagram: { Icon: InstagramIcon, label: "Instagram" },
+  linkedin: { Icon: LinkedInIcon, label: "LinkedIn" },
+};
 
 const Contact = ({
   userData,
@@ -71,18 +83,28 @@ const Contact = ({
             />
           )}
 
-          {visibleSocialLinks.map((mediaLink: any, index: number) => (
-            <React.Fragment key={index}>
-              <div className="bio-element-wrap items-start">
-                <span className="bio-details-icon">
-                  <FiUser />
-                </span>
-                <p className="line-clamp-2 w-full max-w-[70%] pt-2 text-left">
-                  <LinkedText text={mediaLink.url} />
-                </p>
-              </div>
-            </React.Fragment>
-          ))}
+          {visibleSocialLinks.map((mediaLink: any, index: number) => {
+            const { Icon, label } = socialIcons[socialLinkType(mediaLink)] || {
+              Icon: SocialMediaIcon,
+              label: "Social media",
+            };
+            return (
+              <React.Fragment key={index}>
+                <div className="bio-element-wrap items-start">
+                  <span
+                    className="bio-details-icon text-primary-500"
+                    role="img"
+                    aria-label={label}
+                  >
+                    <Icon width="18px" height="18px" fill="currentColor" />
+                  </span>
+                  <p className="line-clamp-2 w-full max-w-[70%] pt-2 text-left">
+                    <LinkedText text={mediaLink.url} />
+                  </p>
+                </div>
+              </React.Fragment>
+            );
+          })}
         </>
       )}
     </section>
