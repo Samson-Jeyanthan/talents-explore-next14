@@ -61,24 +61,26 @@ const modes = ["ONLINE", "MEETUP", "HYBRID"];
 
 function FormInput(props: ComponentProps<typeof Input>) {
   const id = useId();
+  const { placeholder, ...fieldProps } = props;
   return (
     <div className="grid min-w-0 gap-1">
       <label htmlFor={id} className="text-sm font-medium text-light-700">
-        {props.placeholder}
+        {placeholder}
       </label>
-      <Input {...props} id={id} />
+      <Input {...fieldProps} id={id} />
     </div>
   );
 }
 
 function FormTextarea(props: ComponentProps<typeof Textarea>) {
   const id = useId();
+  const { placeholder, ...fieldProps } = props;
   return (
     <div className="grid min-w-0 gap-1">
       <label htmlFor={id} className="text-sm font-medium text-light-700">
-        {props.placeholder}
+        {placeholder}
       </label>
-      <Textarea {...props} id={id} />
+      <Textarea {...fieldProps} id={id} />
     </div>
   );
 }
@@ -342,7 +344,7 @@ export default function CollaborationEditor({
         onChange={(event) => onChange(event.target.value)}
         className="h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none"
       >
-        <option value="">{placeholder}</option>
+        <option value="">Select an option</option>
         {value && !data.some((item) => item.value === value) ? (
           <option value={value}>Current selection</option>
         ) : null}
