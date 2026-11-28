@@ -74,16 +74,16 @@ async function Post({ params }: TPostURLProps) {
   const OPTIONS: EmblaOptionsType = { loop };
 
   return (
-    <section className="container-wrapper mt-4 flex-col pb-6">
-      <section className="relative flex w-full flex-col items-center gap-3">
+    <section className="container-wrapper mt-4 min-w-0 flex-col pb-6">
+      <section className="relative flex w-full min-w-0 flex-col items-center gap-3">
         <MoreDetailPostCarousel slides={data?.media} options={OPTIONS} />
         <div className="relative mt-4 h-auto w-[95%] items-center justify-center lg:w-[90%]">
           <BlurredMedia postData={data} />
           <div className="z-10 flex w-full flex-col gap-6 rounded-[28px] border-2 border-solid border-dark-300 bg-dark-200/50 p-5 backdrop-blur-[80px]">
             <PostInfoHeader postData={data} viewerId={currentUser?._id} />
 
-            <div className="flex items-start justify-between gap-8">
-              <div className="flex flex-col gap-6">
+            <div className="flex min-w-0 flex-col items-start justify-between gap-8 lg:flex-row">
+              <div className="flex w-full min-w-0 flex-1 flex-col gap-6">
                 <PostInfo postData={data} />
                 <RatingDetails postData={data} />
                 <Comments
