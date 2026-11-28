@@ -341,6 +341,7 @@ export default function CollaborationEditor({
       <select
         value={value || ""}
         aria-label={placeholder}
+        data-placeholder={!value}
         onChange={(event) => onChange(event.target.value)}
         className="theme-form-control h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none"
       >
@@ -680,7 +681,8 @@ export default function CollaborationEditor({
                         label: "Select Location",
                       })
                     }
-                    className="h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-left text-sm text-light-900"
+                    data-placeholder={!form.location}
+                    className="theme-form-control h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-left text-sm text-light-900"
                   >
                     {form.location || "Select project location"}
                   </button>
@@ -930,7 +932,8 @@ export default function CollaborationEditor({
                           label: "Select Targeted Location",
                         })
                       }
-                      className="h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-left text-sm text-light-900"
+                      data-placeholder={!form.targetedAudience.location}
+                      className="theme-form-control h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-left text-sm text-light-900"
                     >
                       {form.targetedAudience.location ||
                         "Select targeted location"}

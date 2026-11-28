@@ -61,6 +61,7 @@ export default function LookupSelect({
       <select
         id={id}
         value={value}
+        data-placeholder={!value}
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled || loading || !!error || (needsParent && !parent)}
         className="shad-form-input w-full"

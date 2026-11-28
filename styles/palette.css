@@ -11,6 +11,7 @@
   --ink-body: 73 69 79;
   --ink-heading: 10 25 56;
   --ink-strong: 10 25 56;
+  --form-placeholder: 74 103 142;
   --warning-ink: 146 96 0;
   --promotion-ink: 180 35 90;
   --background: 0 0% 98%;
@@ -44,6 +45,7 @@
   --ink-body: 199 199 199;
   --ink-heading: 230 230 230;
   --ink-strong: 255 255 255;
+  --form-placeholder: 156 163 175;
   --warning-ink: 255 177 0;
   --promotion-ink: 230 107 157;
   --background: 228 23% 9%;
@@ -65,16 +67,33 @@ body {
   background-color: rgb(var(--canvas));
   color: rgb(var(--ink-strong));
 }
-/* Form placeholders and entered values use the same readable ink in light mode. */
-:root:not(.dark) :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input) {
+/* Distinguish hints from values by colour, weight and italic styling. */
+:root :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input) {
   color: rgb(var(--ink-strong)) !important;
+  font-weight: 500;
+  font-style: normal;
 }
-:root:not(.dark) :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input)::placeholder {
-  color: rgb(var(--ink-strong)) !important;
+:root :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input)::placeholder {
+  color: rgb(var(--form-placeholder)) !important;
+  font-weight: 400;
+  font-style: italic;
   opacity: 1;
 }
-:root:not(.dark) .theme-form-control[role="combobox"] :is(span, p) {
+:root .theme-form-control[role="combobox"] :is(span, p) {
   color: inherit !important;
+  font-weight: inherit;
+  font-style: inherit;
+}
+:root .theme-form-control[role="combobox"][data-placeholder],
+:root :is(.theme-form-control, .shad-form-input)[data-placeholder="true"] {
+  color: rgb(var(--form-placeholder)) !important;
+  font-weight: 400;
+  font-style: italic;
+}
+:root select:is(.theme-form-control, .shad-form-input) option:not([value=""]) {
+  color: rgb(var(--ink-strong));
+  font-weight: 500;
+  font-style: normal;
 }
 ::selection {
   background: #c92437;
