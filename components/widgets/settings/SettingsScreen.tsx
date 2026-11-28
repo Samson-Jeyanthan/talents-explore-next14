@@ -2,7 +2,7 @@
 import LinkedText from "@/components/others/LinkedText";
 
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -265,6 +265,8 @@ function PageShell({
   saving?: boolean;
 }) {
   const { user } = useUserContext();
+  const parentPath = currentPath.split("/").filter(Boolean).slice(0, -1).join("/");
+  const backHref = currentPath ? `/settings${parentPath ? `/${parentPath}` : ""}` : "/home";
   return (
     <section className="flex w-full max-w-7xl gap-6 px-4 py-8 sm:px-6">
       <aside className="hidden w-72 shrink-0 xl:block">
@@ -332,6 +334,13 @@ function PageShell({
       </aside>
 
       <div className="min-w-0 flex-1" aria-busy={saving}>
+        <Link
+          href={backHref}
+          className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-dark-400 bg-dark-250 px-4 py-2 text-sm font-medium text-light-900 transition hover:border-primary-500 hover:text-primary-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {currentPath ? "Back" : "Back to Home"}
+        </Link>
         {saving && (
           <div
             role="status"
