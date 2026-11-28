@@ -2,6 +2,7 @@
 import LinkedText from "@/components/others/LinkedText";
 
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -255,11 +256,13 @@ function PageShell({
   description,
   children,
   currentPath,
+  saving = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   currentPath: string;
+  saving?: boolean;
 }) {
   const { user } = useUserContext();
   return (
@@ -328,7 +331,16 @@ function PageShell({
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1" aria-busy={saving}>
+        {saving && (
+          <div
+            role="status"
+            className="fixed left-1/2 top-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-3 rounded-2xl border border-dark-400 bg-dark-250 px-6 py-4 text-sm text-light-900 shadow-xl"
+          >
+            <Loader2 className="size-5 shrink-0 animate-spin text-primary-500 motion-reduce:animate-none" aria-hidden="true" />
+            Saving privacy settings…
+          </div>
+        )}
         <div className="rounded-[32px] border border-dark-300 bg-dark-250 p-5 sm:p-6">
           <h1 className="text-2xl font-semibold text-light-900 sm:text-3xl">
             {title}
@@ -1298,6 +1310,7 @@ function SettingsScreen({
       title="Profile Privacy"
       description="Show or hide profile details, social links, and visibility rules."
       currentPath={slugPath}
+      saving={privacyPending}
     >
       <div className="grid gap-4">
         <SectionBlock
@@ -1434,6 +1447,7 @@ function SettingsScreen({
       title="Comments and Tags"
       description="Choose who can comment on posts and mention you."
       currentPath={slugPath}
+      saving={privacyPending}
     >
       <div className="grid gap-4">
         <ChoiceGroup
@@ -1462,6 +1476,7 @@ function SettingsScreen({
       title="Star Ratings"
       description="Choose who can see and give ratings."
       currentPath={slugPath}
+      saving={privacyPending}
     >
       <div className="grid gap-4">
         <ChoiceGroup
@@ -1490,6 +1505,7 @@ function SettingsScreen({
       title="Following and Followers"
       description="Choose who can see your network."
       currentPath={slugPath}
+      saving={privacyPending}
     >
       <div className="grid gap-4">
         <ChoiceGroup
@@ -1518,6 +1534,7 @@ function SettingsScreen({
       title="Messages"
       description="Control whether new message requests can reach you."
       currentPath={slugPath}
+      saving={privacyPending}
     >
       <ChoiceGroup
         title="New Message Requests"
@@ -1703,7 +1720,6 @@ function SettingsScreen({
 
   return (
     <>
-      {privacyPending && <p role="status" className="px-4 text-sm text-light-500">Saving privacy settings…</p>}
       {content}
 
       <AlertDialog

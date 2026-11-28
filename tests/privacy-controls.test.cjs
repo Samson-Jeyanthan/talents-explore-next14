@@ -42,7 +42,7 @@ function screen(slug = "privacy/profile", initialPrivacy = {}, links = [], actio
   };
   const Component = load("components/widgets/settings/SettingsScreen.tsx", {
     react, "react/jsx-runtime": { jsx, jsxs: jsx }, "@/lib/utils/profilePrivacy": policy,
-    "@/context/AuthProvider": { useUserContext: () => ({ setUser() {} }) },
+    "@/context/AuthProvider": { useUserContext: () => ({ user: { isTalent: true }, setUser() {} }) },
     "@/actions/settings.action": Object.fromEntries(["updatePrivacySettingsAction", "updateSocialLinksPrivacyAction"].map(key => [key, payload => { calls.push(plain(payload)); return action(payload); }])),
     sonner: { toast: { error: m => messages.push(m), success: m => messages.push(m) } },
   }).default;
@@ -75,7 +75,9 @@ test("privacy save locks survive the async request and reject duplicate/stale cl
   assert.equal(h.calls.length, 1);
   assert.equal(h.control("Facebook").props.disabled, true);
   assert.equal(h.control("Email").props.disabled, true);
-  assert.ok(nodes(h.render()).some(n => n.props?.role === "status"));
+  const shell = nodes(h.render()).find(n => n.type?.name === "PageShell");
+  assert.equal(shell.props.saving, true);
+  assert.ok(nodes(shell.type(shell.props)).some(n => n.props?.role === "status" && n.props.className.includes("left-1/2")));
   finish({ status: "7400" }); await pending;
   assert.equal(h.control("Facebook").props.value, false);
   assert.equal(h.control("Facebook").props.disabled, false);
