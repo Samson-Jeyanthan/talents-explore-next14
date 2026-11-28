@@ -31,7 +31,7 @@ export function NativePickerField({
         type={type}
         value={value || ""}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 w-full min-w-0 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none focus:ring-2 focus:ring-primary-500"
+        className="theme-form-control h-11 w-full min-w-0 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none focus:ring-2 focus:ring-primary-500"
       />
     </div>
   );

@@ -65,6 +65,17 @@ body {
   background-color: rgb(var(--canvas));
   color: rgb(var(--ink-strong));
 }
+/* Form placeholders and entered values use the same readable ink in light mode. */
+:root:not(.dark) :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input) {
+  color: rgb(var(--ink-strong)) !important;
+}
+:root:not(.dark) :is(.theme-form-control, .shad-auth_form_input, .shad-auth_form_textarea, .shad-form-input)::placeholder {
+  color: rgb(var(--ink-strong)) !important;
+  opacity: 1;
+}
+:root:not(.dark) .theme-form-control[role="combobox"] :is(span, p) {
+  color: inherit !important;
+}
 ::selection {
   background: #c92437;
   color: white;

@@ -342,7 +342,7 @@ export default function CollaborationEditor({
         value={value || ""}
         aria-label={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none"
+        className="theme-form-control h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none"
       >
         <option value="">Select an option</option>
         {value && !data.some((item) => item.value === value) ? (
