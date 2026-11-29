@@ -26,11 +26,13 @@ export default function LookupSelect({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [search, setSearch] = useState("");
   const needsParent =
     kind === "subcategories" || kind === "skills" || kind === "states";
   useEffect(() => {
     let cancelled = false;
     setOptions([]);
+    setSearch("");
     setError("");
     if (needsParent && !parent) {
       setLoading(false);
@@ -53,17 +55,41 @@ export default function LookupSelect({
       cancelled = true;
     };
   }, [kind, parent, shared, retry, needsParent]);
+  const unavailable =
+    disabled || loading || !!error || (needsParent && !parent);
+  const filtered = options.filter((option) =>
+    option.label
+      .toLocaleLowerCase()
+      .includes(search.trim().toLocaleLowerCase()),
+  );
+  const selected = options.find((option) => option.value === value);
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-medium text-light-700">
         {label}
       </label>
+      <input
+        type="search"
+        value={search}
+        disabled={unavailable}
+        aria-label={`Search ${label.toLowerCase()}`}
+        aria-controls={id}
+        placeholder={`Search ${label.toLowerCase()}`}
+        className="shad-form-input w-full"
+        onChange={(event) => setSearch(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.preventDefault();
+        }}
+      />
       <select
         id={id}
         value={value}
         data-placeholder={!value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled || loading || !!error || (needsParent && !parent)}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setSearch("");
+        }}
+        disabled={unavailable}
         className="shad-form-input w-full"
         aria-busy={loading}
       >
@@ -71,18 +97,27 @@ export default function LookupSelect({
           {kind === "states" && !parent
             ? "Choose a country first"
             : loading
-              ? kind === "states" ? "Loading towns..." : "Loading options..."
+              ? kind === "states"
+                ? "Loading towns..."
+                : "Loading options..."
               : `Any ${label.toLowerCase()}`}
         </option>
-        {value && !options.some((option) => option.value === value) && (
-          <option value={value}>Current selection</option>
+        {value && !filtered.some((option) => option.value === value) && (
+          <option value={value}>
+            {selected?.label || "Current selection"}
+          </option>
         )}
-        {options.map((option) => (
+        {filtered.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </select>
+      {!unavailable && search.trim() && !filtered.length && (
+        <p role="status" className="text-xs text-light-600">
+          No matching options. Try another search.
+        </p>
+      )}
       {kind === "states" && parent && !loading && !error && !options.length && (
         <p role="status" className="text-xs text-light-600">
           No towns are available for this country.

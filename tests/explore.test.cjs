@@ -22,6 +22,7 @@ function load(file, mocks = {}, globals = {}) {
       Error,
       AbortSignal,
       URLSearchParams,
+      URL,
       setTimeout,
       clearTimeout,
       ...globals,
@@ -90,7 +91,95 @@ test("ALL, FEED, SHARE and TALENT use fresh viewer identity and never include su
     assert.equal(call.options.headers.Authorization, "Bearer fresh-session");
     assert.equal(call.options.cache, "no-store");
   }
-  assert.equal(new URL(h.calls[3].url).searchParams.get("userId"), viewer);
+  assert.equal(new URL(h.calls[3].url).searchParams.get("userId"), null);
+  assert.equal(new URL(h.calls[3].url).searchParams.get("radiusKm"), "50");
+});
+
+test("nearby talent requests preserve coordinates, viewer and filters across pages without a user restriction", async () => {
+  const query = utils.buildExploreQuery(
+    "TALENT",
+    `q=actor&location=Colombo&latitude=6.9271&longitude=79.8612&profileRating=4&country=India&state=OldTown`,
+  );
+  const h = api([
+    { status: "7400", response: [record()] },
+    { status: "7400", response: [] },
+  ]);
+  for (const pageNo of [1, 2]) {
+    assert.equal(
+      (await h.actions.searchAction({ ...query, pageNo })).status,
+      "7400",
+    );
+  }
+  for (const call of h.calls) {
+    const params = new URL(call.url).searchParams;
+    assert.equal(params.get("userId"), null);
+    assert.equal(params.get("viewUserId"), viewer);
+    assert.equal(params.get("latitude"), "6.9271");
+    assert.equal(params.get("longitude"), "79.8612");
+    assert.equal(params.get("radiusKm"), "50");
+    assert.equal(params.get("userRating"), "4");
+    assert.equal(params.get("searchText"), "actor");
+    for (const key of ["location", "country", "state"])
+      assert.equal(params.get(key), null);
+  }
+  assert.equal(new URL(h.calls[1].url).searchParams.get("pageNo"), "2");
+});
+
+test("nearby search rejects incomplete, out-of-range and non-finite coordinates before requesting the backend", async () => {
+  const h = api();
+  for (const coordinates of [
+    { latitude: 1 },
+    { longitude: 1 },
+    { latitude: 91, longitude: 1 },
+    { latitude: 1, longitude: -181 },
+    { latitude: NaN, longitude: 1 },
+    { latitude: 1, longitude: Infinity },
+    { latitude: "6", longitude: 1 },
+    { latitude: 0, longitude: 0, radiusKm: 500 },
+    { latitude: 0, longitude: 0, searchType: "FEED" },
+  ]) {
+    assert.equal(
+      (
+        await h.actions.searchAction({
+          searchType: "TALENT",
+          pageNo: 1,
+          pageSize: 20,
+          ...coordinates,
+        })
+      ).status,
+      400,
+    );
+  }
+  assert.equal(h.calls.length, 0);
+  for (const query of [
+    "location=Colombo",
+    "latitude=1",
+    "latitude=abc&longitude=2",
+  ]) {
+    assert.throws(() => utils.buildExploreQuery("TALENT", query));
+  }
+  assert.equal(
+    utils.buildExploreQuery("TALENT", "latitude=0&longitude=0").latitude,
+    0,
+  );
+});
+
+test("clearing nearby filters removes coordinates and switching to posts keeps Country/Town without nearby filtering", () => {
+  const original =
+    "q=actor&location=Colombo&latitude=6&longitude=79&country=Sri+Lanka&state=Colombo";
+  const cleared = utils.buildExploreQuery(
+    "TALENT",
+    utils.clearExploreFilters(original),
+  );
+  assert.equal(cleared.latitude, undefined);
+  assert.equal(cleared.longitude, undefined);
+  assert.equal(cleared.searchText, "actor");
+  const post = utils.buildExploreQuery("FEED", original);
+  assert.equal(post.latitude, undefined);
+  assert.equal(post.longitude, undefined);
+  assert.equal(post.radiusKm, undefined);
+  assert.equal(post.country, "Sri Lanka");
+  assert.equal(post.state, "Colombo");
 });
 test("all supported post filters, including zero rating and special characters, reach the API", async () => {
   const h = api([{ status: "7400", response: [] }]);
@@ -360,6 +449,88 @@ test("missing media, video previews and string/object shared thumbnails have saf
   );
 });
 
+test("Explore previews resolve storage keys, thumbnail aliases and later usable media without rendering video URLs as images", () => {
+  const bucket = "https://te-files-media.s3.eu-west-2.amazonaws.com/";
+  for (const key of ["thumbnailUrlkey", "thumbnailUrlKey"]) {
+    assert.equal(
+      utils.exploreThumbnail({
+        _id: id,
+        media: [{ mediaType: "VIDEO", urlKey: "clip.mp4", [key]: "thumb.jpg" }],
+      }),
+      bucket + "thumb.jpg",
+    );
+  }
+  assert.equal(
+    utils.exploreThumbnail({
+      _id: id,
+      media: [
+        { mediaType: "image" },
+        { mediaType: "image", urlKey: "folder/photo.jpg" },
+      ],
+    }),
+    bucket + "folder/photo.jpg",
+  );
+  assert.equal(
+    utils.exploreThumbnail({
+      _id: id,
+      shareLinkThumbnail: { urlKey: "share.jpg" },
+    }),
+    bucket + "share.jpg",
+  );
+  assert.equal(
+    utils.exploreThumbnail({
+      _id: id,
+      media: [{ mediaType: "video", url: "https://example.com/clip.mp4" }],
+    }),
+    "/assets/images/default-save-folder.png",
+  );
+  for (const value of [
+    "javascript:alert(1)",
+    "data:text/html,test",
+    "//external.test/image",
+    "https://",
+    "",
+  ])
+    assert.equal(utils.exploreMediaUrl(value), undefined);
+});
+
+test("Explore feed cards retain API permissions, ratings and comment counts and adapt shared thumbnails safely", () => {
+  const normalize = load("lib/utils/explore-feed.ts", {
+    "@/lib/utils/explore": utils,
+  }).exploreFeedPost;
+  const item = {
+    _id: id,
+    author: { _id: viewer, userName: "qa" },
+    permissions: { canRatePosts: false, canComment: false },
+    yourRating: "3",
+    postRating: "4.2",
+    numberOfComments: "7",
+    website: "https://example.com",
+    shareLinkThumbnail: { urlKey: "share.jpg" },
+    about: { title: "Shared", ownRating: 4 },
+  };
+  const post = normalize(item);
+  assert.equal(post.permissions, item.permissions);
+  assert.equal(post.yourRating, 3);
+  assert.equal(post.postRating, 4.2);
+  assert.equal(post.totalComments, 7);
+  assert.equal(post.about.ownRating, 4);
+  assert.equal(post.about.description, "");
+  assert.equal(
+    post.media[0].url,
+    "https://te-files-media.s3.eu-west-2.amazonaws.com/share.jpg",
+  );
+  assert.equal(normalize({ _id: id }), null);
+  const Card = load("components/cards/ExploreFeedCard.tsx", {
+    "react/jsx-runtime": jsx,
+    "./PostCard": "interactive-card",
+    "./ExplorePostCard": "preview-card",
+    "@/lib/utils/explore-feed": { exploreFeedPost: normalize },
+  }).default;
+  assert.equal(Card({ item, index: 0 }).type, "interactive-card");
+  assert.equal(Card({ item: { _id: id }, index: 0 }).type, "preview-card");
+});
+
 function hooks() {
   const cells = [];
   let cursor = 0;
@@ -437,7 +608,11 @@ test("each result tab loads successive pages with unchanged filters and retries 
   for (const type of ["ALL", "FEED", "SHARE", "TALENT"]) {
     const state = hooks();
     const calls = [];
-    const query = utils.buildExploreQuery(type, "q=Music");
+    const query = utils.buildExploreQuery(
+      type,
+      "q=Music" +
+        (type === "TALENT" ? "&location=Colombo&latitude=6&longitude=79" : ""),
+    );
     const component = load("components/widgets/explore/ExploreResults.tsx", {
       react: state.react,
       "react/jsx-runtime": jsx,
@@ -445,6 +620,7 @@ test("each result tab loads successive pages with unchanged filters and retries 
       "@/lib/utils/explore": utils,
       "@/components/cards/ExplorePostCard": {},
       "@/components/cards/AllTalentsCard": {},
+      "@/components/cards/ExploreFeedCard": "feed-card",
       "@/components/ui/button": { Button: "button" },
       "@/actions/search.action": {
         searchAction: async (params) => {
@@ -466,6 +642,10 @@ test("each result tab loads successive pages with unchanged filters and retries 
     const render = () => state.render(() => component({ query }));
     render();
     await flush();
+    assert.equal(
+      !!find(render(), (node) => node.type === "feed-card"),
+      type === "FEED" || type === "SHARE",
+    );
     await find(render(), (node) => node.type === "button").props.onClick();
     assert.ok(find(render(), (node) => node.props?.role === "alert"));
     await find(render(), (node) => node.type === "button").props.onClick();
@@ -481,7 +661,287 @@ test("each result tab loads successive pages with unchanged filters and retries 
           call.pageSize === 20,
       ),
     );
+    if (type === "TALENT")
+      assert.ok(
+        calls.every(
+          (call) =>
+            call.latitude === 6 &&
+            call.longitude === 79 &&
+            call.radiusKm === 50,
+        ),
+      );
   }
+});
+
+test("Explore rating refresh reloads visible pages, keeps cards during refresh and retries failures without losing pagination", async () => {
+  const state = hooks();
+  let query = utils.buildExploreQuery("FEED", "q=Music");
+  let fail = false;
+  const calls = [];
+  const component = load("components/widgets/explore/ExploreResults.tsx", {
+    react: state.react,
+    "react/jsx-runtime": jsx,
+    "@/lib/utils/feedPagination": { FeedPagination },
+    "@/lib/utils/explore": utils,
+    "@/components/cards/ExplorePostCard": "preview-card",
+    "@/components/cards/AllTalentsCard": "talent-card",
+    "@/components/cards/ExploreFeedCard": "feed-card",
+    "@/components/ui/button": { Button: "button" },
+    "@/actions/search.action": {
+      searchAction: async (params) => {
+        calls.push(params.pageNo);
+        if (fail) {
+          fail = false;
+          return { status: 500, message: "Offline" };
+        }
+        return {
+          status: "7400",
+          response: Array.from({ length: 20 }, (_, i) =>
+            record((params.pageNo * 20 + i).toString(16).padStart(24, "0")),
+          ),
+        };
+      },
+    },
+  }).default;
+  const render = () => state.render(() => component({ query }));
+  const count = (tree) =>
+    allNodes(tree).filter((node) => node.type === "feed-card").length;
+  render();
+  await flush();
+  await find(render(), (node) => node.type === "button").props.onClick();
+  assert.equal(count(render()), 40);
+  query = { ...query };
+  assert.equal(count(render()), 40);
+  await flush();
+  assert.equal(count(render()), 40);
+  assert.deepEqual(calls, [1, 2, 1, 2]);
+  fail = true;
+  query = { ...query };
+  render();
+  await flush();
+  assert.ok(find(render(), (node) => node.props?.role === "alert"));
+  assert.equal(count(render()), 40);
+  await find(render(), (node) => node.type === "button").props.onClick();
+  assert.equal(count(render()), 40);
+  await find(render(), (node) => node.type === "button").props.onClick();
+  assert.equal(calls.at(-1), 3);
+  state.unmount();
+});
+
+function allNodes(tree) {
+  if (!tree || typeof tree !== "object") return [];
+  if (Array.isArray(tree)) return tree.flatMap(allNodes);
+  return [tree, ...allNodes(tree.props?.children)];
+}
+
+test("searchable filters match labels, preserve selected values and clear search after choosing an option", async () => {
+  const state = hooks();
+  let value = "English";
+  const component = load("components/inputs/SearchLookupSelect.tsx", {
+    react: state.react,
+    "react/jsx-runtime": jsx,
+    "@/actions/search.action": {
+      getExploreFilterOptionsAction: async () => ({
+        success: true,
+        data: [
+          { value: "Tamil", label: "Tamil" },
+          { value: "English", label: "English" },
+        ],
+      }),
+    },
+  }).default;
+  const render = () =>
+    state.render(() =>
+      component({
+        label: "Language",
+        kind: "languages",
+        value,
+        onChange(next) {
+          value = next;
+        },
+      }),
+    );
+  render();
+  await flush();
+  find(render(), (node) => node.type === "input").props.onChange({
+    target: { value: " tAm " },
+  });
+  assert.deepEqual(
+    allNodes(render())
+      .filter((node) => node.type === "option")
+      .map((node) => node.props.children),
+    ["Any language", "English", "Tamil"],
+  );
+  find(render(), (node) => node.type === "input").props.onChange({
+    target: { value: "zzzz" },
+  });
+  assert.ok(find(render(), (node) => node.props?.role === "status"));
+  assert.equal(
+    find(render(), (node) => node.type === "select").props.value,
+    "English",
+  );
+  let prevented = false;
+  find(render(), (node) => node.type === "input").props.onKeyDown({
+    key: "Enter",
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  find(render(), (node) => node.type === "select").props.onChange({
+    target: { value: "Tamil" },
+  });
+  assert.equal(find(render(), (node) => node.type === "input").props.value, "");
+  assert.equal(value, "Tamil");
+});
+
+test("dependent filter searches reset on parent changes, ignore stale options and support retry", async () => {
+  const state = hooks();
+  let parent = "Sri Lanka",
+    finishOld,
+    fail = true;
+  const component = load("components/inputs/SearchLookupSelect.tsx", {
+    react: state.react,
+    "react/jsx-runtime": jsx,
+    "@/actions/search.action": {
+      getExploreFilterOptionsAction: async (_kind, country) => {
+        if (country === "Sri Lanka")
+          return new Promise((resolve) => {
+            finishOld = resolve;
+          });
+        if (fail) {
+          fail = false;
+          return { success: false, message: "Offline" };
+        }
+        return {
+          success: true,
+          data: [{ value: "Chennai", label: "Chennai" }],
+        };
+      },
+    },
+  }).default;
+  const render = () =>
+    state.render(() =>
+      component({
+        label: "Town",
+        kind: "states",
+        parent,
+        value: "",
+        onChange() {},
+      }),
+    );
+  render();
+  parent = "India";
+  render();
+  await flush();
+  assert.ok(find(render(), (node) => node.props?.role === "alert"));
+  find(render(), (node) => node.type === "button").props.onClick();
+  render();
+  await flush();
+  finishOld({ success: true, data: [{ value: "Colombo", label: "Colombo" }] });
+  await flush();
+  assert.ok(
+    find(
+      render(),
+      (node) => node.type === "option" && node.props.children === "Chennai",
+    ),
+  );
+  assert.equal(
+    find(
+      render(),
+      (node) => node.type === "option" && node.props.children === "Colombo",
+    ),
+    undefined,
+  );
+  find(render(), (node) => node.type === "input").props.onChange({
+    target: { value: "Chen" },
+  });
+  parent = "";
+  render();
+  assert.equal(find(render(), (node) => node.type === "input").props.value, "");
+  assert.equal(
+    find(render(), (node) => node.type === "input").props.disabled,
+    true,
+  );
+});
+
+test("talent filter selection, reopening, location clearing and apply retain consistent nearby state", () => {
+  const state = hooks();
+  let query = "q=actor";
+  let destination;
+  const component = load("components/widgets/explore/ExploreFilters.tsx", {
+    react: state.react,
+    "react/jsx-runtime": jsx,
+    "next/navigation": {
+      useRouter: () => ({
+        push: (url) => {
+          destination = url;
+        },
+      }),
+      usePathname: () => "/explore/talents",
+      useSearchParams: () => new URLSearchParams(query),
+      useParams: () => ({}),
+    },
+    "@/lib/utils/explore": utils,
+    "@/components/inputs/SearchLookupSelect": "lookup",
+    "@/components/inputs/StarRating": "stars",
+    "@/components/ui/button": { Button: "button" },
+    "@/components/widgets/collaboration/CollaborationFieldPickers": {
+      LocationPickerDialog: "location-picker",
+    },
+  }).default;
+  const render = () =>
+    state.render(() => component({ type: "TALENT", onClose() {} }));
+  render();
+  let tree = render();
+  assert.equal(
+    find(
+      tree,
+      (node) => node.type === "lookup" && node.props.kind === "countries",
+    ),
+    undefined,
+  );
+  find(
+    tree,
+    (node) =>
+      node.type === "button" && node.props["aria-haspopup"] === "dialog",
+  ).props.onClick();
+  assert.equal(
+    find(render(), (node) => node.type === "location-picker").props.open,
+    true,
+  );
+  find(render(), (node) => node.type === "location-picker").props.onApply({
+    address: "Colombo",
+    latitude: 6,
+    longitude: 79,
+  });
+  tree = render();
+  assert.equal(
+    find(tree, (node) => node.type === "location-picker").props.open,
+    false,
+  );
+  tree.props.onSubmit({ preventDefault() {} });
+  assert.equal(
+    new URL(destination, "https://site.test").searchParams.get("latitude"),
+    "6",
+  );
+  query = destination.split("?")[1];
+  render();
+  tree = render();
+  assert.equal(
+    find(tree, (node) => node.type === "location-picker").props.initialAddress,
+    "Colombo",
+  );
+  find(
+    tree,
+    (node) =>
+      node.type === "button" && node.props.children === "Clear location",
+  ).props.onClick();
+  render().props.onSubmit({ preventDefault() {} });
+  const cleared = new URL(destination, "https://site.test").searchParams;
+  for (const key of ["location", "latitude", "longitude"])
+    assert.equal(cleared.has(key), false);
+  assert.equal(cleared.get("q"), "actor");
 });
 test("changing search filters invalidates old results before the new request finishes", async () => {
   const pages = new FeedPagination([], 20, 0);
@@ -519,7 +979,9 @@ function people() {
     "lib/hooks/usePeopleSearch.ts",
     {
       react: state.react,
-      "@/lib/utils/profilePrivacy": load("lib/utils/profilePrivacy.ts", { "./connections": load("lib/utils/connections.ts") }),
+      "@/lib/utils/profilePrivacy": load("lib/utils/profilePrivacy.ts", {
+        "./connections": load("lib/utils/connections.ts"),
+      }),
       "@/actions/search.action": {
         searchPeopleTag: async (...args) => {
           calls.push(args);

@@ -7,7 +7,7 @@ export interface IPost {
   yourRating: number;
   numberOfRating: number;
   postRating: number;
-  website: null;
+  website: string | null;
   shareLinkThumbnail: string | null;
   author: {
     _id: string;

@@ -17,8 +17,14 @@ type Props = {
   slides: any[];
   options?: EmblaOptionsType;
   length: number;
+  unoptimized?: boolean;
 };
-const PostFeedCarousel = ({ slides, options, length }: Props) => {
+const PostFeedCarousel = ({
+  slides,
+  options,
+  length,
+  unoptimized = false,
+}: Props) => {
   const [emblaRef, emblaApi] = useEmblaCarousel(options);
   const [mediaHeight, setMediaHeight] = useState<number>();
 
@@ -77,11 +83,21 @@ const PostFeedCarousel = ({ slides, options, length }: Props) => {
                   />
                 ) : (
                   <Image
+                    unoptimized={unoptimized}
                     src={item.url}
                     key={index}
                     width={500}
                     height={500}
                     alt="post"
+                    onError={(event) => {
+                      const image = event.currentTarget;
+                      if (
+                        !image.src.endsWith(
+                          "/assets/images/default-save-folder.png",
+                        )
+                      )
+                        image.src = "/assets/images/default-save-folder.png";
+                    }}
                     className="block h-auto max-h-[34rem] w-full rounded-xl bg-dark-200 object-contain"
                   />
                 )}

@@ -58,6 +58,8 @@ test("main feed renders saved hashtags, encoded search links and the creator rat
     assert.deepEqual(links.map(n => n.props.children), ["#Film", "#editing", "#தமிழ்"]);
     assert.equal(links[0].props.href, "/explore?q=%23Film");
     assert.equal(nodes(tree).find(n => n.type === "stars").props.prevRatingValue, 4);
+    for (const control of ["comments", "share", "save"]) assert.equal(nodes(tree).find(n => n.type === control).props.postId, "post");
+    if (website) assert.equal(nodes(tree).find(n => n.type === "a" && n.props.target === "_blank").props.href, website);
     assert.ok(text(tree).includes("4.3"));
   }
   assert.deepEqual(plain(postHashtags("  #film, #editing  #film ")), ["#film", "#editing"]);

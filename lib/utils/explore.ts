@@ -3,33 +3,58 @@ import { z } from "zod";
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const text = z.string().trim().optional();
 const rating = z.number().finite().min(0).max(5).optional();
-export const searchValidation = z.object({
-  searchType: z.enum(["ALL", "FEED", "SHARE", "TALENT", "CREDITS"]),
-  pageNo: z.number().int().positive(),
-  pageSize: z.number().int().min(1).max(100),
-  searchText: text,
-  mainCategoryId: id.optional(),
-  subCategoryId: id.optional(),
-  skillId: id.optional(),
-  level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
-  primaryLanguage: id.optional(),
-  secondaryLanguage: id.optional(),
-  publicRating: rating,
-  privateRating: rating,
-  userRating: rating,
-  keywords: z.array(z.string().trim()).optional(),
-  description: text,
-  country: text,
-  state: text,
-  creditTitle: text,
-  creditPeopleTag: text,
-  resultTime: z
-    .enum(["one month", "six month", "one year", "two year"])
-    .optional(),
-  userGender: z.enum(["male", "female", "other", "prefferNotToSay"]).optional(),
-  ethnic: id.optional(),
-  userLanguage: id.optional(),
-});
+export const searchValidation = z
+  .object({
+    searchType: z.enum(["ALL", "FEED", "SHARE", "TALENT", "CREDITS"]),
+    pageNo: z.number().int().positive(),
+    pageSize: z.number().int().min(1).max(100),
+    searchText: text,
+    mainCategoryId: id.optional(),
+    subCategoryId: id.optional(),
+    skillId: id.optional(),
+    level: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+    primaryLanguage: id.optional(),
+    secondaryLanguage: id.optional(),
+    publicRating: rating,
+    privateRating: rating,
+    userRating: rating,
+    keywords: z.array(z.string().trim()).optional(),
+    description: text,
+    country: text,
+    state: text,
+    latitude: z.number().finite().min(-90).max(90).optional(),
+    longitude: z.number().finite().min(-180).max(180).optional(),
+    radiusKm: z.literal(50).optional(),
+    creditTitle: text,
+    creditPeopleTag: text,
+    resultTime: z
+      .enum(["one month", "six month", "one year", "two year"])
+      .optional(),
+    userGender: z
+      .enum(["male", "female", "other", "prefferNotToSay"])
+      .optional(),
+    ethnic: id.optional(),
+    userLanguage: id.optional(),
+  })
+  .superRefine((value, context) => {
+    const hasLatitude = value.latitude !== undefined;
+    const hasLongitude = value.longitude !== undefined;
+    if (hasLatitude !== hasLongitude)
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Select a valid location.",
+        path: ["latitude"],
+      });
+    if (
+      value.searchType !== "TALENT" &&
+      (hasLatitude || hasLongitude || value.radiusKm !== undefined)
+    )
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Nearby search is only available for talents.",
+        path: ["latitude"],
+      });
+  });
 export type SearchQuery = z.infer<typeof searchValidation>;
 export type ExploreType = "ALL" | "FEED" | "SHARE" | "TALENT";
 export type ExploreItem = { _id: string; [key: string]: any };
@@ -51,6 +76,9 @@ export const filterFields = [
   "timeDuration",
   "country",
   "state",
+  "location",
+  "latitude",
+  "longitude",
   "creditTitle",
   "creditPeopleTag",
   "profileRating",
@@ -121,6 +149,12 @@ export function buildExploreQuery(
   const values = getExploreFilterValues(query);
   const number = (value: string) => (value.trim() ? Number(value) : undefined);
   const optional = (value: string) => value.trim() || undefined;
+  if (
+    type === "TALENT" &&
+    values.location.trim() &&
+    (!values.latitude.trim() || !values.longitude.trim())
+  )
+    throw new Error("Select a location from the search results.");
   return searchValidation.parse({
     searchType: type,
     pageNo: 1,
@@ -137,18 +171,21 @@ export function buildExploreQuery(
           .filter(Boolean)
       : undefined,
     description: optional(values.postDescription),
-    country: optional(values.country),
-    state: optional(values.state),
     creditTitle: optional(values.creditTitle),
     creditPeopleTag: optional(values.creditPeopleTag),
     ...(type === "TALENT"
       ? {
+          latitude: number(values.latitude),
+          longitude: number(values.longitude),
+          radiusKm: 50,
           userRating: number(values.profileRating),
           userGender: optional(values.gender),
           ethnic: optional(values.userEthnicity),
           userLanguage: optional(values.userLanguage),
         }
       : {
+          country: optional(values.country),
+          state: optional(values.state),
           primaryLanguage: optional(values.primaryLanguage),
           secondaryLanguage: optional(values.secondaryLanguage),
           publicRating: number(values.publicRating),
@@ -166,18 +203,60 @@ export function normalizeExploreItems(value: unknown): ExploreItem[] | null {
     ? value
     : null;
 }
+export function exploreMediaUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  const raw = value.trim();
+  if (raw.startsWith("/assets/")) return raw;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      return new URL(raw).href;
+    } catch {
+      return undefined;
+    }
+  }
+  if (/^[a-z][a-z\d+.-]*:/i.test(raw) || raw.startsWith("//")) return undefined;
+  return `https://te-files-media.s3.eu-west-2.amazonaws.com/${raw.replace(/^\/+/, "")}`;
+}
+export function exploreMedia(item: ExploreItem) {
+  const list = Array.isArray(item.media)
+    ? item.media
+    : item.media
+      ? [item.media]
+      : [];
+  return list
+    .filter((media) => media && typeof media === "object")
+    .map((media) => {
+      const thumbnailUrl = [
+        media.thumbnailUrl,
+        media.thumbnailUrlkey,
+        media.thumbnailUrlKey,
+      ]
+        .map(exploreMediaUrl)
+        .find(Boolean);
+      const url = [media.url, media.urlKey].map(exploreMediaUrl).find(Boolean);
+      return {
+        ...media,
+        mediaType: String(media.mediaType || "image").toLowerCase(),
+        url,
+        thumbnailUrl,
+      };
+    });
+}
 export function exploreThumbnail(item: ExploreItem) {
-  const media = Array.isArray(item.media) ? item.media[0] : item.media;
   const shared = item.shareLinkThumbnail;
   const candidates = [
-    media?.mediaType === "image" ? media.url : media?.thumbnailUrl,
-    typeof shared === "string" ? shared : shared?.url || shared?.thumbnailUrl,
+    ...exploreMedia(item).map((media) =>
+      media.mediaType === "video"
+        ? media.thumbnailUrl
+        : media.url || media.thumbnailUrl,
+    ),
+    ...[
+      typeof shared === "string" ? shared : shared?.url,
+      shared?.thumbnailUrl,
+      shared?.urlKey,
+    ].map(exploreMediaUrl),
   ];
-  return (
-    candidates.find(
-      (url) => typeof url === "string" && /^(https?:\/\/|\/)/i.test(url),
-    ) || "/assets/images/default-save-folder.png"
-  );
+  return candidates.find(Boolean) || "/assets/images/default-save-folder.png";
 }
 export function optionItems(value: unknown, depth = 0): any[] | null {
   if (Array.isArray(value)) return value;

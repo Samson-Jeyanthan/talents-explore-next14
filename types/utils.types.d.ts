@@ -91,6 +91,9 @@ export interface ISearchProps {
   description?: string;
   country?: string;
   state?: string;
+  latitude?: number;
+  longitude?: number;
+  radiusKm?: number;
   creditTitle?: string;
   creditPeopleTag?: string;
   resultTime?: "one month" | "six month" | "one year" | "two year";

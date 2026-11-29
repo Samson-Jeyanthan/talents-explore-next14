@@ -19,6 +19,7 @@ import {
 } from "@/lib/utils/explore";
 import StarRating from "@/components/inputs/StarRating";
 import { Button } from "@/components/ui/button";
+import { LocationPickerDialog } from "@/components/widgets/collaboration/CollaborationFieldPickers";
 
 export default function ExploreFilters({
   type,
@@ -41,6 +42,7 @@ export default function ExploreFilters({
     ...(category ? { mainCategory: category } : {}),
   }));
   const [error, setError] = useState("");
+  const [locationOpen, setLocationOpen] = useState(false);
   const id = useId();
   useEffect(() => {
     setValues({
@@ -226,8 +228,73 @@ export default function ExploreFilters({
           </div>
         </>
       )}
-      {lookup("country", "Country", "countries")}
-      {lookup("state", "Town", "states", values.country)}
+      {type === "TALENT" ? (
+        <div className="flex min-w-0 flex-col gap-2">
+          <label
+            htmlFor={`${id}-location`}
+            className="text-sm font-medium text-light-700"
+          >
+            Location
+          </label>
+          <button
+            id={`${id}-location`}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={locationOpen}
+            aria-describedby={`${id}-location-hint`}
+            data-placeholder={!values.location && !values.latitude}
+            onClick={() => setLocationOpen(true)}
+            className="theme-form-control min-h-11 w-full break-words rounded-xl border border-dark-300 bg-dark-200 p-3 text-left text-sm text-light-900"
+          >
+            {values.location ||
+              (values.latitude && values.longitude
+                ? "Selected location"
+                : "Search for a location")}
+          </button>
+          <p id={`${id}-location-hint`} className="text-xs text-light-600">
+            Search within 50 km of this location.
+          </p>
+          {(values.location || values.latitude || values.longitude) && (
+            <button
+              type="button"
+              className="w-fit text-sm text-primary-500 underline"
+              onClick={() =>
+                setValues((current) => ({
+                  ...current,
+                  location: "",
+                  latitude: "",
+                  longitude: "",
+                }))
+              }
+            >
+              Clear location
+            </button>
+          )}
+          <LocationPickerDialog
+            open={locationOpen}
+            title="Search location"
+            initialAddress={values.location}
+            onClose={() => setLocationOpen(false)}
+            onApply={({ address, latitude, longitude }) => {
+              setValues((current) => ({
+                ...current,
+                location: address,
+                latitude: String(latitude),
+                longitude: String(longitude),
+                country: "",
+                state: "",
+              }));
+              setError("");
+              setLocationOpen(false);
+            }}
+          />
+        </div>
+      ) : (
+        <>
+          {lookup("country", "Country", "countries")}
+          {lookup("state", "Town", "states", values.country)}
+        </>
+      )}
       {text("creditTitle", "Credit title")}
       {error && (
         <p role="alert" className="text-sm text-primary-500">

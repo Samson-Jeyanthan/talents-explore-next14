@@ -22,6 +22,7 @@ import { postHashtags } from "@/lib/utils/post-hashtags";
 interface Props {
   postFeedCard: IPost;
   index: number;
+  unoptimizedMedia?: boolean;
 }
 
 const variants = {
@@ -29,7 +30,7 @@ const variants = {
   visible: { opacity: 1 },
 };
 
-const PostCard = ({ postFeedCard, index }: Props) => {
+const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
   const pathname = usePathname();
   const postLink = `/post/${postFeedCard._id}`;
   const userProfile = `/profile/${postFeedCard.author.userName}/${postFeedCard.author._id}`;
@@ -103,7 +104,19 @@ const PostCard = ({ postFeedCard, index }: Props) => {
       <PostFeedCarousel
         slides={postFeedCard.media}
         length={postFeedCard.media.length}
+        unoptimized={unoptimizedMedia}
       />
+      {typeof postFeedCard.website === "string" &&
+        /^https?:\/\//i.test(postFeedCard.website) && (
+          <a
+            href={postFeedCard.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all text-sm text-blue-600 underline dark:text-blue-400"
+          >
+            {postFeedCard.website}
+          </a>
+        )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">

@@ -56,8 +56,14 @@ export async function searchAction(input: ISearchProps): Promise<SearchResult> {
         message: "Please sign in to search.",
       };
     const params = new URLSearchParams({ viewUserId: viewerId });
-    if (parsed.data.searchType === "TALENT") params.set("userId", viewerId);
+    // Mobile talent search identifies the viewer without restricting by userId.
+    if (parsed.data.searchType === "TALENT") params.set("radiusKm", "50");
     for (const [key, value] of Object.entries(parsed.data)) {
+      if (
+        parsed.data.searchType === "TALENT" &&
+        (key === "country" || key === "state")
+      )
+        continue;
       if (value !== undefined && value !== "")
         params.set(key, Array.isArray(value) ? value.join(",") : String(value));
     }

@@ -10,38 +10,82 @@ import {
 } from "@/lib/utils/explore";
 import ExplorePostCard from "@/components/cards/ExplorePostCard";
 import AllTalentsCard from "@/components/cards/AllTalentsCard";
+import ExploreFeedCard from "@/components/cards/ExploreFeedCard";
 import { Button } from "@/components/ui/button";
 
 export default function ExploreResults({ query }: { query: SearchQuery }) {
   const controller = useRef(
-    new FeedPagination<ExploreItem>([], EXPLORE_PAGE_SIZE, 0),
+    new FeedPagination<ExploreItem>([], EXPLORE_PAGE_SIZE),
   ).current;
   const mounted = useRef(true);
+  const refreshVersion = useRef(0);
   const [state, setState] = useState(() => controller.snapshot());
-  const load = useCallback(async () => {
-    const pending = controller.load(async (pageNo) => {
+  const [refreshing, setRefreshing] = useState(true);
+  const [refreshError, setRefreshError] = useState("");
+  const queryKey = JSON.stringify(query);
+  const loadPage = useCallback(
+    async (pageNo: number) => {
       const result = await searchAction({
-        ...query,
+        ...JSON.parse(queryKey),
         pageNo,
         pageSize: EXPLORE_PAGE_SIZE,
       });
       return result.status === "7400"
         ? result.response
         : { message: result.message };
-    });
+    },
+    [queryKey],
+  );
+  const refresh = useCallback(
+    async (isActive: () => boolean) => {
+      const version = ++refreshVersion.current;
+      const active = () => isActive() && version === refreshVersion.current;
+      setRefreshing(true);
+      setRefreshError("");
+      setState(controller.snapshot());
+      try {
+        const result = await loadPage(1);
+        if (!active()) return;
+        if (!Array.isArray(result)) throw new Error(result.message);
+        await controller.refresh(result, loadPage);
+        if (active()) setState(controller.snapshot());
+      } catch (error) {
+        if (active())
+          setRefreshError(
+            error instanceof Error
+              ? error.message
+              : "Unable to refresh results. Please try again.",
+          );
+      } finally {
+        if (active()) setRefreshing(false);
+      }
+    },
+    [controller, loadPage],
+  );
+  const load = useCallback(async () => {
+    if (refreshError) return refresh(() => mounted.current);
+    const pending = controller.load(loadPage);
     setState(controller.snapshot());
     await pending;
     if (mounted.current) setState(controller.snapshot());
-  }, [controller, query]);
+  }, [controller, loadPage, refresh, refreshError]);
+  const invalidate = useCallback(() => {
+    refreshVersion.current++;
+    controller.invalidate();
+  }, [controller]);
   useEffect(() => {
     mounted.current = true;
-    controller.reset([]);
-    load();
+    let active = true;
+    refresh(() => active);
     return () => {
+      active = false;
       mounted.current = false;
-      controller.invalidate();
+      invalidate();
     };
-  }, [controller, load]);
+  }, [invalidate, refresh, query]);
+  const loading = state.loading || refreshing;
+  const error = refreshError || state.error;
+  const feed = query.searchType === "FEED" || query.searchType === "SHARE";
   const label =
     query.searchType === "TALENT"
       ? "talents"
@@ -54,14 +98,20 @@ export default function ExploreResults({ query }: { query: SearchQuery }) {
     <section
       className="flex w-full min-w-0 flex-col gap-4"
       aria-label={`Explore ${label}`}
-      aria-busy={state.loading}
+      aria-busy={loading}
     >
       <h2 className="break-words text-lg font-semibold text-light-900">
         {query.searchText
           ? `Results for “${query.searchText}”`
           : `Explore ${label}`}
       </h2>
-      <div className="grid w-full min-w-0 grid-cols-1 gap-4 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+      <div
+        className={
+          feed
+            ? "mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4"
+            : "grid w-full min-w-0 grid-cols-1 gap-4 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"
+        }
+      >
         {state.items.map((item, index) =>
           query.searchType === "TALENT" ? (
             <AllTalentsCard
@@ -69,25 +119,27 @@ export default function ExploreResults({ query }: { query: SearchQuery }) {
               allTalentsCard={item as any}
               index={index}
             />
+          ) : feed ? (
+            <ExploreFeedCard key={item._id} item={item} index={index} />
           ) : (
             <ExplorePostCard key={item._id} postCard={item} index={index} />
           ),
         )}
       </div>
-      {state.loading && (
+      {loading && (
         <p role="status" className="py-4 text-center text-sm text-light-500">
           Loading {label}...
         </p>
       )}
-      {state.error && (
+      {error && (
         <div
           role="alert"
           className="rounded-xl border border-dark-400 p-4 text-sm text-light-700"
         >
-          <p>{state.error}</p>
+          <p>{error}</p>
           <Button
             type="button"
-            disabled={state.loading}
+            disabled={loading}
             onClick={load}
             className="shad-button_secondary mt-3"
           >
@@ -95,15 +147,12 @@ export default function ExploreResults({ query }: { query: SearchQuery }) {
           </Button>
         </div>
       )}
-      {!state.loading &&
-        !state.error &&
-        state.page > 0 &&
-        !state.items.length && (
-          <p className="py-8 text-center text-sm text-light-500">
-            No {label} found. Try a different search or clear your filters.
-          </p>
-        )}
-      {!state.loading && !state.error && state.hasMore && (
+      {!loading && !error && state.page > 0 && !state.items.length && (
+        <p className="py-8 text-center text-sm text-light-500">
+          No {label} found. Try a different search or clear your filters.
+        </p>
+      )}
+      {!loading && !error && state.hasMore && (
         <Button
           type="button"
           onClick={load}
