@@ -13,6 +13,7 @@ type Props = {
   postId?: string;
   revalidatePath: string;
   onChange?: (val: number) => void;
+  label?: string;
 };
 export default function StarRating({
   prevRatingValue,
@@ -21,6 +22,7 @@ export default function StarRating({
   postId,
   revalidatePath,
   onChange,
+  label: accessibleLabel,
 }: Props) {
   const { user } = useUserContext();
   const router = useRouter();
@@ -43,13 +45,14 @@ export default function StarRating({
     if ((await state.submit(value)) && !state.local) router.refresh();
   }
   const label =
-    ratingFor === "FILTER"
-      ? "Minimum public rating"
+    accessibleLabel ||
+    (ratingFor === "FILTER"
+      ? "Minimum rating"
       : ratingFor === "UPLOAD"
         ? "Your rating for this upload"
         : ratingFor === "PROFILE"
           ? "Your profile rating"
-          : "Your post rating";
+          : "Your post rating");
   return (
     <div className="flex min-w-0 flex-col gap-1" aria-busy={state.pending}>
       <fieldset

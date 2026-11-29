@@ -14,7 +14,7 @@ export default function ExploreFeedCard({
 }) {
   const post = exploreFeedPost(item);
   return post ? (
-    <PostCard postFeedCard={post} index={index} unoptimizedMedia />
+    <PostCard postFeedCard={post} index={index} compact />
   ) : (
     <ExplorePostCard postCard={item} index={index} />
   );

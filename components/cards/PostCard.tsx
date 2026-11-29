@@ -18,11 +18,13 @@ import { getPostType } from "@/lib/utils/postEditing";
 import { usePathname } from "next/navigation";
 import { postViewerRating, ratingCount } from "@/lib/utils/ratings";
 import { postHashtags } from "@/lib/utils/post-hashtags";
+import ExplorePostCard from "./ExplorePostCard";
 
 interface Props {
   postFeedCard: IPost;
   index: number;
   unoptimizedMedia?: boolean;
+  compact?: boolean;
 }
 
 const variants = {
@@ -30,7 +32,12 @@ const variants = {
   visible: { opacity: 1 },
 };
 
-const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
+const PostCard = ({
+  postFeedCard,
+  index,
+  unoptimizedMedia = false,
+  compact = false,
+}: Props) => {
   const pathname = usePathname();
   const postLink = `/post/${postFeedCard._id}`;
   const userProfile = `/profile/${postFeedCard.author.userName}/${postFeedCard.author._id}`;
@@ -40,6 +47,52 @@ const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
     postFeedCard,
     user.currentUserId === postFeedCard.author._id,
   );
+  const actions = (
+    <div
+      className={
+        compact
+          ? "flex flex-col gap-2"
+          : "flex flex-wrap items-center justify-between gap-3"
+      }
+    >
+      <div className="flex gap-2">
+        <CommentModal
+          postId={postFeedCard._id}
+          numberOfComments={postFeedCard.totalComments}
+          canComment={visibility.canCommentOnPosts}
+          postAuthorId={postFeedCard.author._id}
+        />
+        <SharePostButton
+          postId={postFeedCard._id}
+          title={postFeedCard.about.title}
+          size="19px"
+        />
+        <SaveCollectionModal
+          postId={postFeedCard._id}
+          buttonClassName="!bg-transparent p-0"
+        />
+      </div>
+      {visibility.canRatePosts ? (
+        <StarRating
+          postId={postFeedCard._id}
+          prevRatingValue={postViewerRating(postFeedCard, user.currentUserId)}
+          ratingFor={
+            getPostType(postFeedCard) === "SHARELINK" ? "SHARE" : "POST"
+          }
+          authorId={postFeedCard.author._id}
+          revalidatePath={pathname}
+        />
+      ) : (
+        <p className="text-xs text-light-500">Ratings private</p>
+      )}
+    </div>
+  );
+  if (compact)
+    return (
+      <ExplorePostCard postCard={postFeedCard} index={index}>
+        {actions}
+      </ExplorePostCard>
+    );
   return (
     <MotionDiv
       variants={variants}
@@ -51,10 +104,10 @@ const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
         duration: 0.3,
       }}
       viewport={{ amount: 0 }}
-      className="relative flex flex-col gap-3 rounded-[28px] border-2 border-dark-300 bg-dark-250 p-3 text-light-900"
+      className="relative flex w-full min-w-0 flex-col gap-3 rounded-[28px] border-2 border-dark-300 bg-dark-250 p-3 text-light-900"
     >
-      <div className="flex w-full items-start justify-between">
-        <div className="flex items-start gap-2">
+      <div className="flex w-full flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
           <Link href={userProfile}>
             <UserProfileImg
               src={postFeedCard.author.profileImage}
@@ -63,20 +116,20 @@ const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
             />
           </Link>
 
-          <div className="flex flex-col gap-1 ">
+          <div className="flex min-w-0 flex-col gap-1">
             <Link
               href={userProfile}
-              className="w-max text-sm lowercase text-light-800"
+              className="break-all text-sm lowercase text-light-800"
             >
               @{postFeedCard.author.userName}
             </Link>
-            <p className="flex gap-1 text-xs text-light-500">
+            <p className="break-words text-xs text-light-500">
               {postFeedCard.timeAgo} - {postFeedCard.about.country}
             </p>
           </div>
         </div>
 
-        <div className="flex gap-1">
+        <div className="flex shrink-0 gap-1">
           <div className="flex-center w-max gap-1.5 rounded bg-custom-100/10 fill-custom-100 px-2 py-[5px]">
             <StarIcon width="13px" height="13px" />
             <p className="text-sm text-custom-100">
@@ -96,7 +149,7 @@ const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
 
       <Link
         href={postLink}
-        className="my-1 text-wrap text-lg font-medium first-letter:capitalize"
+        className="my-1 break-words text-lg font-medium first-letter:capitalize"
       >
         {postFeedCard.about.title}
       </Link>
@@ -118,39 +171,7 @@ const PostCard = ({ postFeedCard, index, unoptimizedMedia = false }: Props) => {
           </a>
         )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
-          <CommentModal
-            postId={postFeedCard._id}
-            numberOfComments={postFeedCard.totalComments}
-            canComment={visibility.canCommentOnPosts}
-            postAuthorId={postFeedCard.author._id}
-          />
-          <SharePostButton
-            postId={postFeedCard._id}
-            title={postFeedCard.about.title}
-            size="19px"
-          />
-          <SaveCollectionModal
-            postId={postFeedCard._id}
-            buttonClassName="!bg-transparent p-0"
-          />
-        </div>
-
-        {visibility.canRatePosts ? (
-          <StarRating
-            postId={postFeedCard._id}
-            prevRatingValue={postViewerRating(postFeedCard, user.currentUserId)}
-            ratingFor={
-              getPostType(postFeedCard) === "SHARELINK" ? "SHARE" : "POST"
-            }
-            authorId={postFeedCard.author._id}
-            revalidatePath={pathname}
-          />
-        ) : (
-          <p className="text-xs text-light-500">Ratings private</p>
-        )}
-      </div>
+      {actions}
 
       <p className="text-xs text-light-500">
         {postFeedCard.totalComments} comments and{" "}

@@ -108,6 +108,12 @@ export function getExploreFilterValues(query: string) {
     ]),
   ) as Record<FilterField, string>;
 }
+export function hasExploreFilters(query: string) {
+  return (
+    !!new URLSearchParams(query).get("q")?.trim() ||
+    Object.values(getExploreFilterValues(query)).some((value) => !!value.trim())
+  );
+}
 export function replaceExploreFilters(
   query: string,
   values: Record<FilterField, string>,

@@ -127,6 +127,7 @@ export default function ExploreFilters({
         <StarRating
           key={key}
           ratingFor="FILTER"
+          label={label}
           prevRatingValue={Number.isFinite(number) ? number : 0}
           authorId=""
           revalidatePath=""

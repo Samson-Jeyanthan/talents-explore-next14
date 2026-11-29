@@ -60,6 +60,10 @@ test("main feed renders saved hashtags, encoded search links and the creator rat
     assert.equal(nodes(tree).find(n => n.type === "stars").props.prevRatingValue, 4);
     for (const control of ["comments", "share", "save"]) assert.equal(nodes(tree).find(n => n.type === control).props.postId, "post");
     if (website) assert.equal(nodes(tree).find(n => n.type === "a" && n.props.target === "_blank").props.href, website);
+    const compact = Card({ postFeedCard: { ...post, website }, index: 0, compact: true });
+    for (const control of ["comments", "share", "save", "stars"]) assert.ok(nodes(compact).some(n => n.type === control));
+    assert.ok(!nodes(compact).some(n => n.type === "carousel" || n.type === "description"));
+    assert.equal(compact.props.postCard._id, "post");
     assert.ok(text(tree).includes("4.3"));
   }
   assert.deepEqual(plain(postHashtags("  #film, #editing  #film ")), ["#film", "#editing"]);

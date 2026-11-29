@@ -238,6 +238,99 @@ test("legacy filter aliases map correctly and absent numeric filters are omitted
   assert.equal(query.searchText, "hello");
   assert.equal(query.publicRating, undefined);
 });
+
+test("the All landing page recognizes canonical and legacy filters before fetching recommendations", async () => {
+  let requests = 0;
+  const Page = load("app/(root)/(search&explore)/explore/(all)/page.tsx", {
+    "react/jsx-runtime": jsx,
+    "@/lib/utils/explore": utils,
+    "@/actions/search.action": {
+      searchAction: async () => {
+        requests++;
+      },
+      getExploreFilterOptionsAction: async () => {
+        requests++;
+      },
+    },
+    "@/components/widgets/explore/ExploreCategories": "categories",
+    "@/components/widgets/explore/ExploreTopPosts": "top-posts",
+    "@/components/widgets/explore/ExploreTopTalents": "top-talents",
+    "@/components/widgets/explore/ExploreResultsPage": "results",
+    "@/components/widgets/explore/RetryExplore": "retry",
+  }).default;
+  for (const [key, value] of [
+    ["mainCategory", id],
+    ["mainCategoryId", id],
+    ["subCategoryId", id],
+    ["skillId", id],
+    ["description", "Film"],
+    ["resultTime", "one month"],
+    ["userRating", "4"],
+    ["userGender", "male"],
+    ["ethnic", id],
+  ]) {
+    const tree = await Page({ searchParams: { [key]: value } });
+    assert.equal(tree.type, "results");
+    assert.equal(tree.props.searchParams[key], value);
+  }
+  assert.equal(requests, 0);
+  for (const query of ["", "q=%20%20", "pageNo=2&unrelated=value"])
+    assert.equal(utils.hasExploreFilters(query), false);
+});
+
+test("Explore rating filter legends distinguish public, personal and profile ratings", () => {
+  const state = hooks();
+  const Filter = load("components/widgets/explore/ExploreFilters.tsx", {
+    react: state.react,
+    "react/jsx-runtime": jsx,
+    "next/navigation": {
+      useRouter: () => ({}),
+      usePathname: () => "/explore/posts",
+      useSearchParams: () => new URLSearchParams(),
+      useParams: () => ({}),
+    },
+    "@/lib/utils/explore": utils,
+    "@/components/inputs/SearchLookupSelect": "lookup",
+    "@/components/inputs/StarRating": "stars",
+    "@/components/ui/button": { Button: "button" },
+    "@/components/widgets/collaboration/CollaborationFieldPickers": {
+      LocationPickerDialog: "location-picker",
+    },
+  }).default;
+  const posts = state.render(() => Filter({ type: "FEED", onClose() {} }));
+  const talent = state.render(() => Filter({ type: "TALENT", onClose() {} }));
+  const labels = [...allNodes(posts), ...allNodes(talent)]
+    .filter((node) => node.type === "stars")
+    .map((node) => node.props.label);
+  assert.deepEqual(labels, [
+    "Minimum public rating",
+    "Minimum rating given by you",
+    "Minimum profile rating",
+  ]);
+  const Rating = load("components/inputs/StarRating.tsx", {
+    react: state.react,
+    "react/jsx-runtime": jsx,
+    "@/context/AuthProvider": { useUserContext: () => ({ user: {} }) },
+    "@/public/assets/svgs": { StarIcon: "icon" },
+    "next/navigation": { useRouter: () => ({}) },
+    "@/lib/hooks/useRating": { useRating: () => ({ rating: 0, local: true }) },
+  }).default;
+  for (const label of labels) {
+    const tree = state.render(() =>
+      Rating({
+        ratingFor: "FILTER",
+        prevRatingValue: 0,
+        authorId: "",
+        revalidatePath: "",
+        label,
+      }),
+    );
+    assert.equal(
+      find(tree, (node) => node.type === "legend").props.children,
+      label,
+    );
+  }
+});
 test("filter apply, clear and tab switching preserve search text and reset pagination", () => {
   const original = `q=Art+%26+film&publicRating=4&mainCategoryId=${id}&page=3&pageNo=4`;
   const values = utils.getExploreFilterValues(original);
@@ -646,9 +739,19 @@ test("each result tab loads successive pages with unchanged filters and retries 
       !!find(render(), (node) => node.type === "feed-card"),
       type === "FEED" || type === "SHARE",
     );
-    await find(render(), (node) => node.type === "button").props.onClick();
+    await find(
+      render(),
+      (node) =>
+        node.type === "button" &&
+        node.props["aria-label"] !== "Refresh search results",
+    ).props.onClick();
     assert.ok(find(render(), (node) => node.props?.role === "alert"));
-    await find(render(), (node) => node.type === "button").props.onClick();
+    await find(
+      render(),
+      (node) =>
+        node.type === "button" &&
+        node.props["aria-label"] !== "Refresh search results",
+    ).props.onClick();
     assert.deepEqual(
       calls.map((call) => call.pageNo),
       [1, 2, 2],
@@ -707,10 +810,25 @@ test("Explore rating refresh reloads visible pages, keeps cards during refresh a
   const count = (tree) =>
     allNodes(tree).filter((node) => node.type === "feed-card").length;
   render();
+  assert.equal(
+    find(
+      render(),
+      (node) => node.props?.["aria-label"] === "Refresh search results",
+    ).props.disabled,
+    true,
+  );
   await flush();
-  await find(render(), (node) => node.type === "button").props.onClick();
+  await find(
+    render(),
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-label"] !== "Refresh search results",
+  ).props.onClick();
   assert.equal(count(render()), 40);
-  query = { ...query };
+  find(
+    render(),
+    (node) => node.props?.["aria-label"] === "Refresh search results",
+  ).props.onClick();
   assert.equal(count(render()), 40);
   await flush();
   assert.equal(count(render()), 40);
@@ -721,9 +839,19 @@ test("Explore rating refresh reloads visible pages, keeps cards during refresh a
   await flush();
   assert.ok(find(render(), (node) => node.props?.role === "alert"));
   assert.equal(count(render()), 40);
-  await find(render(), (node) => node.type === "button").props.onClick();
+  await find(
+    render(),
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-label"] !== "Refresh search results",
+  ).props.onClick();
   assert.equal(count(render()), 40);
-  await find(render(), (node) => node.type === "button").props.onClick();
+  await find(
+    render(),
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-label"] !== "Refresh search results",
+  ).props.onClick();
   assert.equal(calls.at(-1), 3);
   state.unmount();
 });
@@ -835,7 +963,12 @@ test("dependent filter searches reset on parent changes, ignore stale options an
   render();
   await flush();
   assert.ok(find(render(), (node) => node.props?.role === "alert"));
-  find(render(), (node) => node.type === "button").props.onClick();
+  find(
+    render(),
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-label"] !== "Refresh search results",
+  ).props.onClick();
   render();
   await flush();
   finishOld({ success: true, data: [{ value: "Colombo", label: "Colombo" }] });
@@ -1090,7 +1223,12 @@ test("removing a person tag returns an array and external form resets synchroniz
       }),
     );
   render();
-  find(render(), (node) => node.type === "button").props.onClick();
+  find(
+    render(),
+    (node) =>
+      node.type === "button" &&
+      node.props["aria-label"] !== "Refresh search results",
+  ).props.onClick();
   assert.ok(Array.isArray(changes[0]));
   assert.equal(changes[0].length, 0);
   values = [{ _id: viewer, firstName: "New", lastName: "" }];

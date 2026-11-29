@@ -100,16 +100,27 @@ export default function ExploreResults({ query }: { query: SearchQuery }) {
       aria-label={`Explore ${label}`}
       aria-busy={loading}
     >
-      <h2 className="break-words text-lg font-semibold text-light-900">
-        {query.searchText
-          ? `Results for “${query.searchText}”`
-          : `Explore ${label}`}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="min-w-0 break-words text-lg font-semibold text-light-900">
+          {query.searchText
+            ? `Results for “${query.searchText}”`
+            : `Explore ${label}`}
+        </h2>
+        <Button
+          type="button"
+          aria-label="Refresh search results"
+          disabled={loading}
+          className="shad-button_secondary shrink-0"
+          onClick={() => refresh(() => mounted.current)}
+        >
+          {refreshing ? "Refreshing..." : "Refresh results"}
+        </Button>
+      </div>
       <div
         className={
-          feed
-            ? "mx-auto flex w-full min-w-0 max-w-xl flex-col gap-4"
-            : "grid w-full min-w-0 grid-cols-1 gap-4 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"
+          query.searchType === "TALENT"
+            ? "grid w-full min-w-0 grid-cols-1 items-start gap-4 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"
+            : "grid w-full min-w-0 grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3"
         }
       >
         {state.items.map((item, index) =>

@@ -6,12 +6,16 @@ import UserProfileImg from "../others/UserProfileImg";
 import { exploreThumbnail, type ExploreItem } from "@/lib/utils/explore";
 import { displayRating } from "@/lib/utils/ratings";
 import { StarIcon } from "@/public/assets/svgs";
+import type { ReactNode } from "react";
+import LinkedText from "../others/LinkedText";
 
 export default function ExplorePostCard({
   postCard: item,
+  children,
 }: {
   postCard: ExploreItem;
   index: number;
+  children?: ReactNode;
 }) {
   const media = Array.isArray(item.media) ? item.media[0] : item.media;
   const shared =
@@ -33,10 +37,10 @@ export default function ExplorePostCard({
       ? `/profile/${encodeURIComponent(name)}/${author._id}`
       : undefined;
   return (
-    <article className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-dark-400/50 bg-dark-250">
+    <article className="flex h-[30rem] w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-dark-400/50 bg-dark-250">
       <Link
         href={`/post/${item._id}`}
-        className="relative block h-48 w-full sm:h-56"
+        className="relative block h-48 w-full shrink-0"
         aria-label={title}
       >
         <Image
@@ -64,17 +68,17 @@ export default function ExplorePostCard({
           {displayRating(item.postRating).toFixed(1)}
         </span>
       </Link>
-      <div className="flex min-w-0 flex-col gap-2 p-3">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-3">
         <Link
           href={`/post/${item._id}`}
-          className="line-clamp-2 break-words text-sm font-medium text-light-900"
+          className="line-clamp-2 h-10 shrink-0 break-words text-sm font-medium leading-5 text-light-900"
         >
           {title}
         </Link>
         {authorPath ? (
           <Link
             href={authorPath}
-            className="flex min-w-0 items-center gap-2 text-xs text-light-600"
+            className="flex h-6 min-w-0 shrink-0 items-center gap-2 text-xs text-light-600"
           >
             <UserProfileImg
               userName={name}
@@ -88,11 +92,27 @@ export default function ExplorePostCard({
             <span className="truncate">@{name}</span>
           </Link>
         ) : (
-          <p className="text-xs text-light-500">{name}</p>
+          <p className="h-6 shrink-0 truncate text-xs text-light-500">{name}</p>
+        )}
+        <div className="min-h-10 flex-1 overflow-hidden">
+          <p
+            className={`${children ? "line-clamp-2" : "line-clamp-6"} break-words text-sm leading-5 text-light-600`}
+          >
+            <LinkedText
+              text={
+                typeof item.about?.description === "string"
+                  ? item.about.description
+                  : ""
+              }
+            />
+          </p>
+        </div>
+        {children && (
+          <div className="h-20 shrink-0 overflow-y-auto">{children}</div>
         )}
         <Link
           href={`/post/${item._id}`}
-          className="inline-flex min-h-10 w-fit items-center gap-1 text-sm font-medium text-blue-600 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 dark:text-blue-400"
+          className="inline-flex h-10 w-fit shrink-0 items-center gap-1 text-sm font-medium text-blue-600 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 dark:text-blue-400"
         >
           View details <span aria-hidden="true">→</span>
         </Link>

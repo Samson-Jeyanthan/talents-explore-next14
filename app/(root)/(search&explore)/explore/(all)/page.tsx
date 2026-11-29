@@ -7,16 +7,12 @@ import ExploreTopPosts from "@/components/widgets/explore/ExploreTopPosts";
 import ExploreTopTalents from "@/components/widgets/explore/ExploreTopTalents";
 import ExploreResultsPage from "@/components/widgets/explore/ExploreResultsPage";
 import RetryExplore from "@/components/widgets/explore/RetryExplore";
-import { filterFields, paramsString } from "@/lib/utils/explore";
+import { hasExploreFilters, paramsString } from "@/lib/utils/explore";
 import type { ISearchParamsProps } from "@/types/utils.types";
 
 export default async function Page({ searchParams }: ISearchParamsProps) {
   const params = paramsString(searchParams);
-  const current = new URLSearchParams(params);
-  const hasFilters =
-    !!current.get("q")?.trim() ||
-    filterFields.some((key) => !!current.get(key)?.trim());
-  if (hasFilters)
+  if (hasExploreFilters(params))
     return (
       <ExploreResultsPage
         type="ALL"
