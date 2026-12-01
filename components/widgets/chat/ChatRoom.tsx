@@ -6,6 +6,7 @@ import {
   deleteChatMessageAction,
   getChatMembersAction,
   getChatMessagesAction,
+  getGroupChatSnapshotAction,
   sendChatMessageAction,
 } from "@/actions/chat.action";
 import {
@@ -33,6 +34,7 @@ import { toast } from "sonner";
 import type { SharedPost } from "@/lib/utils/postSharing";
 import { chatEntityId, chatCollaborationHref } from "@/lib/utils/chat-header";
 import ChatHeaderActions from "./ChatHeaderActions";
+import ChatAccessNotice from "./ChatAccessNotice";
 
 type CurrentUser = {
   _id: string;
@@ -98,6 +100,7 @@ function ChatRoom({
   const [members, setMembers] = useState<any[]>(initialMembers || []);
   const [chatInfo, setChatInfo] = useState<any>(initialChatInfo || null);
   const [typing, setTyping] = useState<any>(null);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [deleteMessageId, setDeleteMessageId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -182,6 +185,59 @@ function ChatRoom({
       return;
     }
 
+    // Group updates go through the server's current membership and role checks.
+    // The shared socket accepts client-supplied room/user IDs, so do not join
+    // collaboration groups through it or deliver its unchecked payloads.
+    if (initialType === "group") {
+      let stopped = false;
+      let pending = false;
+      const refresh = async () => {
+        if (pending || stopped) return;
+        pending = true;
+        try {
+          const snapshot = await getGroupChatSnapshotAction(
+            roomId,
+            activeUserId,
+          );
+          if (stopped || activeRoom.current !== sessionKey) return;
+          if (snapshot.status === "403") {
+            stopped = true;
+            setMessages([]);
+            setMembers([]);
+            setAccessDenied(true);
+          } else if (snapshot.status === "7400") {
+            setMembers(snapshot.list);
+            setMessages((previous) => {
+              const latest = new Map(
+                snapshot.messages.map((message: any) => [message._id, message]),
+              );
+              const ids = new Set(previous.map((message) => message._id));
+              return [
+                ...previous.map(
+                  (message) => latest.get(message._id) || message,
+                ),
+                ...snapshot.messages
+                  .filter((message: any) => !ids.has(message._id))
+                  .reverse(),
+              ];
+            });
+          }
+        } catch {
+          // A temporary connection failure does not revoke membership.
+        } finally {
+          pending = false;
+        }
+      };
+      refresh();
+      const timer = window.setInterval(refresh, 3000);
+      window.addEventListener("focus", refresh);
+      return () => {
+        stopped = true;
+        window.clearInterval(timer);
+        window.removeEventListener("focus", refresh);
+      };
+    }
+
     const socket = io(`${getSocketEndpoint()}/stream`, {
       timeout: 1000000,
       transports: ["websocket"],
@@ -234,7 +290,7 @@ function ChatRoom({
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [activeUserId, roomId, sessionKey]);
+  }, [activeUserId, roomId, sessionKey, initialType]);
 
   const emitTyping = (isTyping: boolean) => {
     socketRef.current?.emit("typing", {
@@ -400,6 +456,8 @@ function ChatRoom({
       toast.success("Message request accepted", { duration: 3000 });
     });
   };
+
+  if (accessDenied) return <ChatAccessNotice denied />;
 
   return (
     <>

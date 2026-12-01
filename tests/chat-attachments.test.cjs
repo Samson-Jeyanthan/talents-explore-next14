@@ -193,6 +193,9 @@ function actionHarness(
 ) {
   const calls = [];
   const actions = load("actions/chat.action.tsx", {
+    "@/lib/utils/collaboration-schedule": load("lib/utils/collaboration-schedule.ts", {
+      "./collaboration-editor": load("lib/utils/collaboration-editor.ts"),
+    }),
     "@/lib/validations/chat.validation": schema,
     "@/lib/session": {
       getAuthHeaders: async () => {

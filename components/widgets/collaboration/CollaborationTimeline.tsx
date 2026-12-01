@@ -45,7 +45,11 @@ export default function CollaborationTimeline({ role }: { role: any }) {
                   <div>
                     <dt className="text-light-600">Date</dt>
                     <dd className="mt-1 text-light-900">
-                      {formatScheduleValue(item?.date, "date", zone)}
+                      {formatScheduleValue(
+                        item?.date?.slice(0, 10),
+                        "date",
+                        zone,
+                      )}
                     </dd>
                   </div>
                   <div>

@@ -111,7 +111,13 @@ export function groupMemberAllowed(viewer: any, members: any[]): boolean {
   return (
     !!id &&
     Array.isArray(members) &&
-    members.some((member) => collaborationSelection(member?.userId) === id)
+    members.some(
+      (member) =>
+        collaborationSelection(member?.userId) === id &&
+        member?.isLeft !== true &&
+        member?.status !== 0 &&
+        member?.status !== "0",
+    )
   );
 }
 export function scheduleMapLink(item: any): string | null {

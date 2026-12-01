@@ -1,6 +1,7 @@
 import {
   getCollaborationDetailsAction,
   getCurrentCollaborationUserAction,
+  getCollaborationApplicantsRoleStatsAction,
 } from "@/actions/collaboration.action";
 import CollaborationEditor from "@/components/widgets/collaboration/CollaborationEditor";
 import { collaborationSelection } from "@/lib/utils/collaboration-editor";
@@ -28,6 +29,22 @@ export default async function EditCollaborationPage({
   )
     redirect(`/collaboration/${params.id}`);
 
+  const lockedRoleIds = (
+    await Promise.all(
+      (collaborationDetails.roles || []).map(async (role: any) => {
+        const id = collaborationSelection(role);
+        const stats = await getCollaborationApplicantsRoleStatsAction(
+          params.id,
+          id,
+        );
+        return !Number.isFinite(stats?.totalApplicants) ||
+          stats.totalApplicants > 0
+          ? id
+          : null;
+      }),
+    )
+  ).filter(Boolean) as string[];
+
   return (
     <CollaborationEditor
       key={params.id}
@@ -35,6 +52,7 @@ export default async function EditCollaborationPage({
       collaborationId={params.id}
       currentUser={currentUser}
       initialDetails={collaborationDetails}
+      lockedRoleIds={lockedRoleIds}
     />
   );
 }

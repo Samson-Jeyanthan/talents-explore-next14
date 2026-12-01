@@ -9,6 +9,7 @@ import {
 import ChatRoom from "@/components/widgets/chat/ChatRoom";
 import { readSharedPost } from "@/lib/utils/postSharing";
 import TalentAccessNotice from "@/components/others/TalentAccessNotice";
+import { redirect } from "next/navigation";
 
 type Props = {
   params: {
@@ -66,6 +67,8 @@ export default async function ChatRoomPage({ params, searchParams }: Props) {
     return <TalentAccessNotice />;
   if (membersRes.status !== "7400")
     return <ChatAccessNotice denied={membersRes.status === "403"} />;
+  if (membersRes.info?.type === "GROUP")
+    redirect(`/chat/${params.roomId}?type=group`);
   if (!groupMemberAllowed(currentUser, membersRes.list))
     return <ChatAccessNotice denied />;
   const messages = await getChatMessagesAction({

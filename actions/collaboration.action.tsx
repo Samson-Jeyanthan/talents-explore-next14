@@ -139,14 +139,20 @@ export async function getCollaborationListAction(
         : type === "MY"
           ? "/collaboration/my"
           : "/collaboration";
+    const roleFilter = [
+      filters.mainCategoryId,
+      filters.subCategoryId,
+      filters.skillId,
+      filters.level,
+    ].some(Boolean);
     const response = await axios.get(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}${endpoint}`,
       {
         headers: getAuthHeaders(token),
         timeout: 15000,
         params: {
-          pageNo,
-          pageSize,
+          pageNo: roleFilter ? 1 : pageNo,
+          pageSize: roleFilter ? 100 : pageSize,
           ...(type !== "ALL" && type !== "MY"
             ? { applicantStatus: type, userId: user._id }
             : {}),
@@ -160,10 +166,55 @@ export async function getCollaborationListAction(
         },
       },
     );
-    const items =
+    let items =
       response.data?.status === SUCCESS_STATUS
         ? collaborationListItems(response.data)
         : null;
+    if (items && roleFilter) {
+      // The API filters the role lookup, but retains projects whose role
+      // count becomes zero. Scan source pages so exclusions do not break
+      // pagination or hide later matching projects.
+      const end = pageNo * pageSize;
+      const matches = new Map<string, any>();
+      let sourcePage = 1;
+      while (matches.size < end) {
+        const page =
+          sourcePage === 1
+            ? response
+            : await axios.get(
+                `${process.env.NEXT_PUBLIC_BACKEND_URL}${endpoint}`,
+                {
+                  headers: getAuthHeaders(token),
+                  timeout: 15000,
+                  params: {
+                    pageNo: sourcePage,
+                    pageSize: 100,
+                    ...(type !== "ALL" && type !== "MY"
+                      ? { applicantStatus: type, userId: user._id }
+                      : {}),
+                    ...filters,
+                    keywords: filters.keywords || "",
+                  },
+                },
+              );
+        const rows =
+          page.data?.status === SUCCESS_STATUS
+            ? collaborationListItems(page.data)
+            : null;
+        if (!rows) throw new Error("Unable to load filtered collaborations");
+        for (const row of rows) {
+          if (Number(row.rolesCount) > 0)
+            matches.set(
+              row.collaboration?._id || row.collaboration?.id || row._id,
+              row,
+            );
+        }
+        if (rows.length < 100) break;
+        if (sourcePage++ >= 50)
+          throw new Error("Unable to complete filtered search");
+      }
+      items = Array.from(matches.values()).slice((pageNo - 1) * pageSize, end);
+    }
     return items
       ? { status: "7400", response: items }
       : {
@@ -705,6 +756,35 @@ export async function updateCollaborationAction(
       return { status: "400", message: "Unauthorized" };
     }
 
+    // The API saves project fields before checking role restrictions. Check
+    // those restrictions first to avoid a predictable partial update.
+    const changedRoleIds = Array.from(
+      new Set<string>([
+        ...(payload.collaboratorRolesUpdate || []).map(
+          (role: any) => role.roleId,
+        ),
+        ...(payload.deleteRoleIds || []),
+      ]),
+    );
+    for (const roleId of changedRoleIds) {
+      const stats = await axios.get(
+        `${process.env.NEXT_PUBLIC_BACKEND_URL}/collaboration/${collaborationId}/roles/${roleId}/stats`,
+        { headers: getAuthHeaders(token), timeout: 15000 },
+      );
+      const count = stats.data?.response?.totalApplicants;
+      if (stats.data?.status !== SUCCESS_STATUS || !Number.isFinite(count))
+        return {
+          status: "400",
+          message:
+            "Unable to verify role applicants. Nothing was saved; please try again.",
+        };
+      if (count > 0)
+        return {
+          status: "400",
+          message:
+            "Roles with applicants cannot be edited or deleted. Nothing was saved. Reload this page to update the project or add new roles.",
+        };
+    }
     const response = await axios.patch(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/collaboration/${collaborationId}`,
       payload,

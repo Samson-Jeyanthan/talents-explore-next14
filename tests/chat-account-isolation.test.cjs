@@ -319,7 +319,7 @@ test("chat list HTTP responses belong to the cookie identity and cannot be cache
   assert.ok(calls[0].url.includes(`/getChatRooms/${b}/CHAT`));
   assert.equal(calls[0].options.headers.Authorization, "Bearer B");
 });
-function server(isTalent, member = false, failure = false) {
+function server(isTalent, member = false, failure = false, fixture) {
   const calls = [];
   const actions = load("actions/chat.action.tsx", {
     "@/lib/session": {
@@ -335,6 +335,7 @@ function server(isTalent, member = false, failure = false) {
     axios: {
       get: async (url) => {
         calls.push({ method: "GET", url });
+        if (fixture) return { data: fixture(url) };
         if (failure) {
           const e = Error("Denied");
           e.response = {
@@ -362,6 +363,31 @@ function server(isTalent, member = false, failure = false) {
   });
   return { actions, calls };
 }
+
+test("group access checks active membership and current role status before reads or sends", async () => {
+  for (const status of ["APPLIED", "DECLINED", "REJECTED", "ACCEPTED", "SHORTLISTED", "FINALIZED"]) {
+    const allowed = ["ACCEPTED", "SHORTLISTED", "FINALIZED"].includes(status);
+    const h = server(true, true, false, (url) => ({ status: "7400", response:
+      url.includes("/members/") ? { list: [{ userId: b, roomType: "group", isLeft: false, status: 1 }] } :
+      url.includes("/groupChatRoomDetails/") ? { _id: a, roomId } :
+      url.endsWith("/details") ? { collaboration: { roomId }, owner: { _id: a }, roles: [{ myApplicant: { applicantStatus: status } }] } : []
+    }));
+    assert.equal((await h.actions.getChatMembersAction(roomId, b)).status, allowed ? "7400" : "403");
+    if (!allowed) {
+      assert.equal((await h.actions.getChatMessagesAction({ roomId })).length, 0);
+      assert.equal((await h.actions.getGroupChatSnapshotAction(roomId, b)).status, "403");
+      assert.equal((await h.actions.sendChatMessageAction({ roomId, content: "Denied QA test" }, b)).status, "ERROR");
+      assert.equal(h.calls.some(call => call.method === "POST" || call.url.endsWith("/getMessages")), false);
+    } else {
+      assert.equal((await h.actions.getGroupChatSnapshotAction(roomId, b)).status, "7400");
+    }
+  }
+  for (const flag of [{ isLeft: true }, { status: 0 }, { status: "0" }]) {
+    const h = server(true, true, false, () => ({ status: "7400", response: { list: [{ userId: b, roomType: "group", ...flag }] } }));
+    assert.equal((await h.actions.getChatMembersAction(roomId, b)).status, "403");
+    assert.equal(h.calls.length, 1);
+  }
+});
 test("normal and talent accounts cannot read or mutate a room belonging to a previous account", async () => {
   for (const isTalent of [false, true]) {
     const h = server(isTalent);
@@ -610,4 +636,26 @@ test("chat sockets use server-verified identity and ignore other rooms and messa
   assert.equal(disconnected, true);
   events.get("newMessage")({ _id: "late", roomId, content: "Late message" });
   assert.equal(host.lateWrites(), 0);
+});
+
+test("an open group chat uses authorized polling and clears messages after access is revoked", async () => {
+  const host = hooks();
+  let poll, removed = false, sockets = 0, denied = false;
+  const Component = load("components/widgets/chat/ChatRoom.tsx", {
+    react: host.react, "next/link": "link", "next/navigation": { useRouter: () => ({}) },
+    "@/lib/utils": { cn: () => "" }, "@/components/ui/button": { Button: "button" }, "@/components/ui/alert-dialog": {},
+    "@/actions/chat.action": { getGroupChatSnapshotAction: async () => denied ? { status: "403", list: [], messages: [] } : { status: "7400", list: [{ userId: a }], messages: [{ _id: "one", content: "Verified group message" }] } },
+    "./ChatHeaderActions": "header", "./ChatComposer": "composer", "./ChatMessageMedia": "media", "./ChatAccessNotice": "access-notice",
+    "socket.io-client": { io: () => { sockets++; throw Error("Groups must not join unchecked sockets"); } }, "lucide-react": {}, "date-fns": { format: () => "date" }, sonner: { toast: {} },
+  }, { window: { setInterval: fn => { poll = fn; return 1; }, clearInterval: () => { removed = true; }, addEventListener() {}, removeEventListener() {} } }).default;
+  const props = { roomId, initialType: "group", initialMessages: [], initialMembers: [{ userId: a }], initialGroupChatDetails: { _id: b, title: "QA group" }, currentUser: { _id: a } };
+  const render = () => host.render(() => Component(props));
+  render(); await flush();
+  assert.ok(JSON.stringify(render()).includes("Verified group message"));
+  assert.equal(sockets, 0);
+  denied = true; await poll();
+  const tree = render();
+  assert.equal(tree.type, "access-notice");
+  assert.equal(JSON.stringify(tree).includes("Verified group message"), false);
+  host.unmount(); assert.equal(removed, true);
 });

@@ -46,6 +46,7 @@ type Props = {
   collaborationId?: string;
   currentUser: any;
   initialDetails?: any;
+  lockedRoleIds?: string[];
 };
 
 const payments = [
@@ -98,9 +99,7 @@ function toLocalDate(value?: string) {
   if (!value) return "";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return "";
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
+  return d.toISOString().slice(0, 10);
 }
 
 function toLocalTime(value?: string) {
@@ -284,9 +283,14 @@ export default function CollaborationEditor({
   collaborationId,
   currentUser,
   initialDetails,
+  lockedRoleIds = [],
 }: Props) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => normalize(initialDetails));
+  const originalRoles = useMemo(
+    () => normalize(initialDetails).roles,
+    [initialDetails],
+  );
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [posterPreview, setPosterPreview] = useState("");
   const [open, setOpen] = useState(false);
@@ -489,7 +493,7 @@ export default function CollaborationEditor({
         timeLine: r.timeLine.map((t: any) => ({
           date:
             r.timeLineType === "DATE_SETS"
-              ? toIso(t.date ? `${t.date}T00:00` : "")
+              ? toIso(t.date ? `${t.date}T00:00:00Z` : "")
               : null,
           startTime:
             r.timeLineType === "DATE_SETS"
@@ -520,7 +524,13 @@ export default function CollaborationEditor({
               ),
               collaboratorRolesUpdate: roles
                 .map((r: any, i: number) =>
-                  form.roles[i].roleId
+                  form.roles[i].roleId &&
+                  JSON.stringify(form.roles[i]) !==
+                    JSON.stringify(
+                      originalRoles.find(
+                        (role: any) => role.roleId === form.roles[i].roleId,
+                      ),
+                    )
                     ? { roleId: form.roles[i].roleId, data: r }
                     : null,
                 )
@@ -769,12 +779,14 @@ export default function CollaborationEditor({
                           type="button"
                           className="rounded-full bg-dark-250 text-light-900 hover:bg-dark-300"
                           onClick={() => openRole(index)}
+                          disabled={lockedRoleIds.includes(role.roleId)}
                         >
                           Edit
                         </Button>
                         <Button
                           type="button"
                           className="rounded-full bg-dark-250 text-custom-100 hover:bg-dark-300"
+                          disabled={lockedRoleIds.includes(role.roleId)}
                           onClick={() =>
                             setForm((prev: any) => {
                               const roles = [...prev.roles];
@@ -798,6 +810,13 @@ export default function CollaborationEditor({
                     <p className="pt-3 text-sm text-light-500">
                       <LinkedText text={role.description} />
                     </p>
+                    {lockedRoleIds.includes(role.roleId) ? (
+                      <p className="pt-3 text-sm text-light-700">
+                        This role cannot be edited or deleted while it has
+                        applicants, or while its applicant status cannot be
+                        verified. You can update the project and add new roles.
+                      </p>
+                    ) : null}
                   </div>
                 ))
               )}
@@ -1264,6 +1283,24 @@ export default function CollaborationEditor({
                     key={`time-${index}`}
                     className="grid gap-3 rounded-[20px] border border-dark-300 bg-dark-200 p-4 md:grid-cols-2 xl:grid-cols-3"
                   >
+                    {draft.timeLineType === "DATE_SETS" && (
+                      <FormInput
+                        value={t.title}
+                        placeholder="Schedule title"
+                        onChange={(event) =>
+                          setDraft((previous: any) => ({
+                            ...previous,
+                            timeLine: previous.timeLine.map(
+                              (item: any, itemIndex: number) =>
+                                itemIndex === index
+                                  ? { ...item, title: event.target.value }
+                                  : item,
+                            ),
+                          }))
+                        }
+                        className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900"
+                      />
+                    )}
                     {draft.timeLineType === "DATE_SETS" ? (
                       <div className="grid gap-2">
                         <p className="text-xs font-medium uppercase tracking-[0.12em] text-light-500">

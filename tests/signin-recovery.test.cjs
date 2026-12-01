@@ -48,6 +48,11 @@ const account = {
 };
 const success = () => ({ status: "7400", response: account });
 const schemas = load("lib/validations/signin.validation.ts");
+test("sign-in normalizes email case and surrounding whitespace without changing passwords", () => {
+  const result = schemas.SigninValidation.parse({ email: "  QA@Example.TEST  ", password: " Original#Password " });
+  assert.equal(result.email, "qa@example.test");
+  assert.equal(result.password, " Original#Password ");
+});
 function server(options = {}) {
   const calls = [],
     writes = [],
@@ -372,8 +377,9 @@ function form({ reply = async () => success(), blocked = false } = {}) {
     while (effects.length) effects.shift()();
     return tree;
   };
-  render();
+  const initialTree = render();
   return {
+    initialTree,
     calls,
     notices,
     navigation,
@@ -394,6 +400,14 @@ test("blocked browser cache no longer stops successful login or produces contrad
   );
   assert.equal(h.users[0].currentUserId, id);
   assert.equal(h.cache.size, 0);
+});
+
+test("sign-in uses POST and remains disabled until the form mounts", () => {
+  const h = form();
+  assert.equal(find(h.initialTree, node => node.type === "form").props.method, "post");
+  assert.equal(find(h.initialTree, node => node.type === "button").props.disabled, true);
+  assert.equal(find(h.render(), node => node.type === "button").props.disabled, false);
+  h.unmount();
 });
 test("login caches only display data and sends incomplete profiles to setup", async () => {
   const h = form({

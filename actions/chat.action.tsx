@@ -9,6 +9,10 @@ import {
   ChatMessageInput,
 } from "@/lib/validations/chat.validation";
 import { isRedirectError } from "next/dist/client/components/redirect";
+import {
+  canUseCollaborationChat,
+  groupMemberAllowed,
+} from "@/lib/utils/collaboration-schedule";
 
 const SUCCESS_STATUS = "7400";
 
@@ -325,16 +329,40 @@ async function readChatMembers(token: string, user: any, roomId: string) {
   const list = response.data?.response?.list;
   if (response.data?.status !== SUCCESS_STATUS || !Array.isArray(list))
     return { status: "400", list: [], info: null };
-  const belongsToViewer = list.some((member: any) => {
-    const id = member?.userId;
-    return (typeof id === "string" ? id : id?._id || id?.id) === user._id;
-  });
+  const belongsToViewer = groupMemberAllowed(user, list);
   const info = response.data.response.info;
   if (
     !belongsToViewer ||
     (user.isTalent !== true && !["CHAT", "REQUEST"].includes(info?.type))
   )
     return { status: "403", list: [], info: null };
+  const isGroup =
+    info?.type?.toUpperCase() === "GROUP" ||
+    list.some((member: any) => member?.roomType?.toLowerCase() === "group");
+  if (isGroup) {
+    if (user.isTalent !== true) return { status: "403", list: [], info: null };
+    const group = await axios.get(
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/chat/groupChatRoomDetails/${roomId}`,
+      { headers: getAuthHeaders(token), timeout: 15000 },
+    );
+    const collaborationId = group.data?.response?._id;
+    if (
+      group.data?.status !== SUCCESS_STATUS ||
+      !/^[a-f\d]{24}$/i.test(collaborationId || "")
+    )
+      return { status: "403", list: [], info: null };
+    const details = await axios.get(
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/collaboration/${collaborationId}/details`,
+      { headers: getAuthHeaders(token), timeout: 15000 },
+    );
+    if (
+      details.data?.status !== SUCCESS_STATUS ||
+      !details.data?.response?.collaboration ||
+      !canUseCollaborationChat(user, details.data.response)
+    )
+      return { status: "403", list: [], info: null };
+    return { status: SUCCESS_STATUS, list, info: { ...info, type: "GROUP" } };
+  }
   return { status: SUCCESS_STATUS, list, info: info || null };
 }
 
@@ -424,6 +452,44 @@ export async function getChatMessagesAction({
     if (isRedirectError(error)) throw error;
     console.error("getChatMessagesAction failed:");
     return [];
+  }
+}
+
+export async function getGroupChatSnapshotAction(
+  roomId: string,
+  expectedViewerId: string,
+) {
+  try {
+    const { token, user } = await getCurrentUserResponse();
+    if (user?._id !== expectedViewerId)
+      return { status: "403", list: [], messages: [] };
+    const members = await readChatMembers(token, user, roomId);
+    if (members.status !== SUCCESS_STATUS) return { ...members, messages: [] };
+    if (members.info?.type !== "GROUP")
+      return { status: "403", list: [], messages: [] };
+    const response = await axios.get(
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/chat/getMessages`,
+      {
+        headers: getAuthHeaders(token),
+        timeout: 15000,
+        params: {
+          roomId,
+          direction: "down",
+          pageSize: 100,
+          id: null,
+          userId: user._id,
+        },
+      },
+    );
+    if (response.data?.status !== SUCCESS_STATUS)
+      return { status: "400", list: [], messages: [] };
+    return {
+      ...members,
+      messages: normalizeChatMessagesResponse(response.data),
+    };
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return { status: "400", list: [], messages: [] };
   }
 }
 

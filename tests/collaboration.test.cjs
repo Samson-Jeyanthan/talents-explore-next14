@@ -153,7 +153,9 @@ test("applied filters and page bounds are sent without caller-controlled identit
   assert.equal(params.keywords, "Art & film");
   assert.equal(params.country, "Sri Lanka");
   assert.equal(params.userId, viewer);
-  assert.equal(params.pageNo, 2);
+  assert.equal(params.pageNo, 1);
+  assert.equal(params.pageSize, 100);
+  assert.equal(result.response.length, 0);
 });
 test("empty success differs from backend failure, malformed lists and outages", async () => {
   const h = api([
@@ -173,6 +175,32 @@ test("empty success differs from backend failure, malformed lists and outages", 
     assert.ok(result.message);
   }
   assert.equal(h.logs.length, 0);
+});
+
+test("category results exclude zero matching roles and paginate across source pages", async () => {
+  const first = rows(100).map((row, index) => ({ ...row, rolesCount: index === 99 ? 1 : 0 }));
+  const second = [{ ...item("eeeeeeeeeeeeeeeeeeeeeeee"), rolesCount: 1 }];
+  const h = api([ok(first), ok(second)]);
+  const result = await h.actions.getCollaborationListAction({ type: "MY", pageNo: 2, pageSize: 1, filters: { mainCategoryId: id } });
+  assert.equal(result.status, "7400");
+  assert.equal(result.response.length, 1);
+  assert.equal(result.response[0].collaboration._id, "eeeeeeeeeeeeeeeeeeeeeeee");
+  assert.deepEqual(h.calls.map(c => c.options.params.pageNo), [1, 2]);
+  assert.ok(h.calls.every(c => c.options.params.mainCategoryId === id));
+});
+
+test("role edits with applicants are rejected before project metadata can save", async () => {
+  for (const count of [1, undefined]) {
+    const h = api([ok({ totalApplicants: count })]);
+    const result = await h.actions.updateCollaborationAction(id, { collaboration: { title: "Must not partially save" }, collaboratorRolesUpdate: [{ roleId: role, data: { name: "Changed" } }] });
+    assert.equal(result.status, "400");
+    assert.equal(h.calls.length, 1);
+    assert.equal(h.calls[0].method, "GET");
+    assert.match(result.message, /Nothing was saved/);
+  }
+  const h = api([ok({ totalApplicants: 0 }), ok({})]);
+  assert.equal((await h.actions.updateCollaborationAction(id, { collaboration: { title: "Allowed" }, collaboratorRolesUpdate: [{ roleId: role, data: { name: "Changed" } }] })).status, "7400");
+  assert.deepEqual(h.calls.map(c => c.method), ["GET", "PATCH"]);
 });
 test("wrapped collaboration lists and nested id aliases are accepted", async () => {
   const h = api([

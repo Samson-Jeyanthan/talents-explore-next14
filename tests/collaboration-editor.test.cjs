@@ -348,6 +348,7 @@ function editor(options = {}) {
         collaborationId: options.mode === "create" ? undefined : id,
         currentUser: { _id: id, userName: "test" },
         initialDetails: options.empty ? undefined : details,
+        lockedRoleIds: options.lockedRoleIds || [],
         lookupData: {
           mainCategories: [],
           languages: [],
@@ -390,6 +391,9 @@ function editor(options = {}) {
 test("editing round-trips populated references, role identity, poster keys and zero coordinates", async () => {
   const h = editor();
   h.next();
+  h.button("Edit").props.onClick();
+  find(h.render(), (node) => node.props?.placeholder === "Role Name").props.onChange({ target: { value: "Updated actor" } });
+  h.button("Update Role").props.onClick();
   h.next();
   await h.save();
   const [idArgument, payload] = h.calls[0];
@@ -435,6 +439,30 @@ test("a pending save blocks duplicate clicks synchronously and unlocks after fai
   finish({ status: "400" });
   await second;
   assert.deepEqual(h.calls[0], h.calls[1]);
+});
+
+test("existing roles with applicants are visibly locked while project updates omit unchanged roles", async () => {
+  const h = editor({ lockedRoleIds: [roleId] });
+  h.next();
+  assert.equal(h.button("Edit").props.disabled, true);
+  assert.equal(find(h.render(), node => node.type === "button" && Array.isArray(node.props.children) && node.props.children.includes("Delete")).props.disabled, true);
+  h.next(); await h.save();
+  assert.equal(h.calls[0][1].collaboratorRolesUpdate.length, 0);
+});
+
+test("scheduled dates expose the required title and preserve the chosen calendar day", async () => {
+  const h = editor(); h.next(); h.button("Edit").props.onClick();
+  find(h.render(), node => node.type === "select" && node.props["aria-label"] === "Timeline Type").props.onChange({ target: { value: "DATE_SETS" } });
+  const title = find(h.render(), node => node.props?.placeholder === "Schedule title");
+  assert.ok(title);
+  title.props.onChange({ target: { value: "QA rehearsal" } });
+  for (const [placeholder, value] of [["Select date", "2026-12-18"], ["Select start time", "09:00"], ["Select end time", "10:00"]])
+    find(h.render(), node => node.type === "picker" && node.props.placeholder === placeholder).props.onChange(value);
+  h.button("Update Role").props.onClick(); h.next(); await h.save();
+  const schedule = h.calls[0][1].collaboratorRolesUpdate[0].data.timeLine[0];
+  assert.equal(schedule.title, "QA rehearsal");
+  assert.equal(schedule.date, "2026-12-18T00:00:00.000Z");
+  assert.ok(schedule.startTime && schedule.endTime);
 });
 test("a successfully uploaded poster is reused after a failed API save; previews are revoked", async () => {
   const h = editor();
@@ -485,7 +513,7 @@ test("role dialog cancellation does not mutate a saved role", async () => {
   find(h.render(), (node) => node.type === "Dialog").props.onOpenChange(false);
   h.next();
   await h.save();
-  assert.equal(h.calls[0][1].collaboratorRolesUpdate[0].data.name, "Actor");
+  assert.equal(h.calls[0][1].collaboratorRolesUpdate.length, 0);
 });
 test("new collaboration uses the create contract and success keeps submission locked", async () => {
   const h = editor({

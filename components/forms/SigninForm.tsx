@@ -18,10 +18,12 @@ const SigninForm = () => {
   const { setUser } = useUserContext();
   const request = useRef({ active: true, busy: false, version: 0 });
   const [pending, setPending] = useState(false);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     const current = request.current;
     current.active = true;
     current.version++;
+    setReady(true);
     return () => {
       current.active = false;
       current.version++;
@@ -97,6 +99,7 @@ const SigninForm = () => {
   return (
     <Form {...form}>
       <form
+        method="post"
         onSubmit={form.handleSubmit(onSubmit)}
         aria-busy={pending}
         className="mt-4 flex w-full flex-col gap-2 2xl:gap-5"
@@ -126,7 +129,7 @@ const SigninForm = () => {
         </p>
         <Button
           type="submit"
-          disabled={pending || form.formState.isSubmitting}
+          disabled={!ready || pending || form.formState.isSubmitting}
           className="shad-button_primary mt-4"
         >
           {pending || form.formState.isSubmitting ? "Signing in..." : "Sign in"}
