@@ -11,6 +11,7 @@ import {
   collaborationSelection,
   collaborationRoleError,
   collaborationStepError,
+  collaborationDateBounds,
 } from "@/lib/utils/collaboration-editor";
 import { Button } from "@/components/ui/button";
 import {
@@ -287,9 +288,16 @@ export default function CollaborationEditor({
 }: Props) {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(() => normalize(initialDetails));
-  const originalRoles = useMemo(
-    () => normalize(initialDetails).roles,
-    [initialDetails],
+  const originalForm = useMemo(
+    () =>
+      mode === "edit" && initialDetails ? normalize(initialDetails) : undefined,
+    [mode, initialDetails],
+  );
+  const originalRoles = originalForm?.roles || [];
+  const [dateLimitsReady, setDateLimitsReady] = useState(false);
+  useEffect(() => setDateLimitsReady(true), []);
+  const dateBounds = collaborationDateBounds(
+    dateLimitsReady ? new Date() : null,
   );
   const [posterFile, setPosterFile] = useState<File | null>(null);
   const [posterPreview, setPosterPreview] = useState("");
@@ -376,7 +384,11 @@ export default function CollaborationEditor({
   };
 
   const saveRole = () => {
-    const error = collaborationRoleError(draft);
+    const error = collaborationRoleError(draft, {
+      original: originalRoles.find(
+        (role: any) => draft.roleId && role.roleId === draft.roleId,
+      ),
+    });
     if (error) {
       toast.error(error);
       return;
@@ -393,7 +405,9 @@ export default function CollaborationEditor({
   const changeStep = (next: number) => {
     if (next > step) {
       for (let index = 0; index < next; index++) {
-        const error = collaborationStepError(form, index);
+        const error = collaborationStepError(form, index, {
+          original: originalForm,
+        });
         if (error) {
           setStep(index);
           toast.error(error);
@@ -407,7 +421,9 @@ export default function CollaborationEditor({
   const submit = async () => {
     if (saving.current) return;
     for (let index = 0; index < 3; index++) {
-      const error = collaborationStepError(form, index);
+      const error = collaborationStepError(form, index, {
+        original: originalForm,
+      });
       if (error) {
         setStep(index);
         toast.error(error);
@@ -704,6 +720,7 @@ export default function CollaborationEditor({
                   <NativePickerField
                     type="datetime-local"
                     value={form.deadlineToApply}
+                    min={dateBounds.minDateTime}
                     placeholder="Select deadline"
                     onChange={(value) => setValue("deadlineToApply", value)}
                   />
@@ -715,6 +732,8 @@ export default function CollaborationEditor({
                   <NativePickerField
                     type="datetime-local"
                     value={form.expectedStartDate}
+                    min={dateBounds.minDateTime}
+                    max={form.deadlineToApply || undefined}
                     placeholder="Select expected start date"
                     onChange={(value) => setValue("expectedStartDate", value)}
                   />
@@ -726,6 +745,14 @@ export default function CollaborationEditor({
                   <NativePickerField
                     type="datetime-local"
                     value={form.expectedEndDate}
+                    min={
+                      form.expectedStartDate &&
+                      (!dateBounds.minDateTime ||
+                        form.expectedStartDate > dateBounds.minDateTime)
+                        ? form.expectedStartDate
+                        : dateBounds.minDateTime
+                    }
+                    max={form.deadlineToApply || undefined}
                     placeholder="Select expected end date"
                     onChange={(value) => setValue("expectedEndDate", value)}
                   />
@@ -1309,6 +1336,7 @@ export default function CollaborationEditor({
                         <NativePickerField
                           type="date"
                           value={t.date}
+                          min={dateBounds.minDate}
                           placeholder="Select date"
                           onChange={(value) =>
                             setDraft((p: any) => {
@@ -1353,6 +1381,7 @@ export default function CollaborationEditor({
                         <NativePickerField
                           type="time"
                           value={t.endTime}
+                          min={t.startTime || undefined}
                           placeholder="Select end time"
                           onChange={(value) =>
                             setDraft((p: any) => {
@@ -1375,6 +1404,7 @@ export default function CollaborationEditor({
                         <NativePickerField
                           type="datetime-local"
                           value={t.startDate}
+                          min={dateBounds.minDateTime}
                           placeholder="Select start date"
                           onChange={(value) =>
                             setDraft((p: any) => {
@@ -1397,6 +1427,13 @@ export default function CollaborationEditor({
                         <NativePickerField
                           type="datetime-local"
                           value={t.endDate}
+                          min={
+                            t.startDate &&
+                            (!dateBounds.minDateTime ||
+                              t.startDate > dateBounds.minDateTime)
+                              ? t.startDate
+                              : dateBounds.minDateTime
+                          }
                           placeholder="Select end date"
                           onChange={(value) =>
                             setDraft((p: any) => {

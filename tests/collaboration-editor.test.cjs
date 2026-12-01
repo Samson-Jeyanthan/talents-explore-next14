@@ -3,6 +3,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const ts = require("typescript");
+class TestDate extends Date {
+  constructor(...args) {
+    if (args.length) super(...args);
+    else super(2026, 11, 1, 12, 0);
+  }
+}
 function load(file, mocks = {}, globals = {}) {
   const module = { exports: {} };
   vm.runInNewContext(
@@ -22,6 +28,7 @@ function load(file, mocks = {}, globals = {}) {
           ? "linked-text"
           : require(name)),
       URL,
+      Date: TestDate,
       ...globals,
     },
   );
@@ -55,7 +62,7 @@ const form = () => ({
   location: "Colombo",
   longitude: 0,
   latitude: 0,
-  deadlineToApply: "2026-11-30T12:00",
+  deadlineToApply: "2026-12-31T20:00",
   expectedStartDate: "2026-12-01T09:00",
   expectedEndDate: "2026-12-31T17:00",
   expectedDays: "",
@@ -165,6 +172,240 @@ test("production, contact, audience and links are checked without requiring opti
   ])
     assert.ok(utils.collaborationStepError({ ...form(), ...patch }, 2));
   assert.equal(utils.collaborationStepError({ ...form(), links: "" }, 2), "");
+});
+
+test("deadlines reject past days and impossible dates while accepting today and leap years", () => {
+  for (const deadlineToApply of [
+    "2026-11-30T20:00",
+    "2026-02-30T12:00",
+    "2027-02-29T12:00",
+    "2026-13-01T12:00",
+    "2026-12-01T24:00",
+    "2026-12-01T12:60",
+    "2026-12-01T12:00:60",
+    "12/01/2026",
+  ]) {
+    assert.ok(
+      utils.collaborationStepError(
+        {
+          ...form(),
+          deadlineToApply,
+          expectedStartDate: "",
+          expectedEndDate: "",
+          expectedDays: "3 days",
+        },
+        0,
+      ),
+      deadlineToApply,
+    );
+  }
+  for (const deadlineToApply of [
+    "2026-12-01T23:59",
+    "2028-02-29T12:00",
+    "2026-12-31T20:00:00.000Z",
+  ]) {
+    assert.equal(
+      utils.collaborationStepError(
+        {
+          ...form(),
+          deadlineToApply,
+          expectedStartDate: "",
+          expectedEndDate: "",
+          expectedDays: "3 days",
+        },
+        0,
+      ),
+      "",
+      deadlineToApply,
+    );
+  }
+});
+
+test("expected project dates follow mobile's today/start/deadline bounds", () => {
+  for (const patch of [
+    { expectedStartDate: "2026-11-30T09:00" },
+    { expectedEndDate: "2027-01-01T09:00" },
+    {
+      expectedStartDate: "2026-12-31T21:00",
+      expectedEndDate: "2026-12-31T22:00",
+    },
+    { deadlineToApply: "2026-12-20T09:00" },
+    { expectedEndDate: "2026-12-01T09:00" },
+    { expectedEndDate: "2026-12-01T08:59" },
+    { expectedEndDate: "2026-12-32T09:00" },
+  ])
+    assert.ok(utils.collaborationStepError({ ...form(), ...patch }, 0));
+  assert.equal(
+    utils.collaborationStepError(
+      { ...form(), expectedEndDate: form().deadlineToApply },
+      0,
+    ),
+    "",
+  );
+  assert.equal(
+    utils.collaborationStepError(
+      {
+        ...form(),
+        expectedStartDate: "",
+        expectedEndDate: "",
+        expectedDays: "3 weeks",
+      },
+      0,
+    ),
+    "",
+  );
+});
+
+test("role schedules reject past calendar days, invalid clocks and impossible leap dates", () => {
+  assert.ok(
+    utils.collaborationRoleError({
+      ...role(),
+      timeLine: [{ ...timeline(), startDate: "2026-11-30T09:00" }],
+    }),
+  );
+  const schedule = {
+    ...timeline(),
+    date: "2026-12-01",
+    title: "Rehearsal",
+    startTime: "09:00",
+    endTime: "17:00",
+  };
+  const scheduledRole = {
+    ...role(),
+    timeLineType: "DATE_SETS",
+    timeLine: [schedule],
+  };
+  for (const patch of [
+    { date: "2026-11-30" },
+    { date: "2027-02-29" },
+    { date: "2026-12-01T09:00" },
+    { startTime: "24:00", endTime: "25:00" },
+    { startTime: "09:60" },
+    { endTime: "17:99" },
+    { endTime: "09:00" },
+    { endTime: "08:59" },
+    { startTime: "9:00" },
+  ])
+    assert.ok(
+      utils.collaborationRoleError({
+        ...scheduledRole,
+        timeLine: [{ ...schedule, ...patch }],
+      }),
+    );
+  assert.equal(utils.collaborationRoleError(scheduledRole), "");
+  assert.equal(
+    utils.collaborationRoleError({
+      ...scheduledRole,
+      timeLine: [
+        {
+          ...schedule,
+          date: "2028-02-29",
+          startTime: "23:00",
+          endTime: "23:59",
+        },
+      ],
+    }),
+    "",
+  );
+});
+
+test("unchanged historical dates remain editable but new past selections and shortened deadlines fail", () => {
+  const original = {
+    ...form(),
+    deadlineToApply: "2025-12-31T20:00",
+    expectedStartDate: "2025-12-01T09:00",
+    expectedEndDate: "2025-12-31T17:00",
+    roles: [
+      {
+        ...role(),
+        timeLine: [
+          {
+            ...timeline(),
+            startDate: "2025-12-01T09:00",
+            endDate: "2025-12-02T17:00",
+          },
+        ],
+      },
+    ],
+  };
+  const context = { original };
+  assert.equal(
+    utils.collaborationStepError(
+      { ...original, title: "Updated title" },
+      0,
+      context,
+    ),
+    "",
+  );
+  assert.equal(utils.collaborationStepError(original, 1, context), "");
+  assert.ok(
+    utils.collaborationStepError(
+      { ...original, deadlineToApply: "2025-12-30T20:00" },
+      0,
+      context,
+    ),
+  );
+  assert.ok(
+    utils.collaborationStepError(
+      {
+        ...original,
+        roles: [
+          {
+            ...original.roles[0],
+            timeLine: [
+              {
+                ...original.roles[0].timeLine[0],
+                startDate: "2025-11-30T09:00",
+              },
+            ],
+          },
+        ],
+      },
+      1,
+      context,
+    ),
+  );
+  const legacy = { ...form(), deadlineToApply: "2026-12-10T20:00" };
+  assert.equal(
+    utils.collaborationStepError(legacy, 0, { original: legacy }),
+    "",
+  );
+  assert.ok(
+    utils.collaborationStepError(
+      { ...legacy, deadlineToApply: "2026-12-09T20:00" },
+      0,
+      { original: legacy },
+    ),
+  );
+});
+
+test("picker bounds use the viewer's local calendar day and defer until hydration", () => {
+  assert.deepEqual(plain(utils.collaborationDateBounds(null)), {});
+  assert.deepEqual(
+    plain(utils.collaborationDateBounds(new Date(2026, 11, 1, 0, 5))),
+    { minDate: "2026-12-01", minDateTime: "2026-12-01T00:00" },
+  );
+});
+
+test("removing an earlier schedule preserves unchanged historical dates on the remaining schedule", () => {
+  const first = {
+    ...timeline(),
+    startDate: "2025-12-01T09:00",
+    endDate: "2025-12-02T17:00",
+  };
+  const second = {
+    ...timeline(),
+    startDate: "2025-12-03T09:00",
+    endDate: "2025-12-04T17:00",
+  };
+  const original = { ...role(), timeLine: [first, second] };
+  assert.equal(
+    utils.collaborationRoleError(
+      { ...original, timeLine: [second] },
+      { original },
+    ),
+    "",
+  );
 });
 function hooks() {
   const cells = [];
@@ -392,7 +633,10 @@ test("editing round-trips populated references, role identity, poster keys and z
   const h = editor();
   h.next();
   h.button("Edit").props.onClick();
-  find(h.render(), (node) => node.props?.placeholder === "Role Name").props.onChange({ target: { value: "Updated actor" } });
+  find(
+    h.render(),
+    (node) => node.props?.placeholder === "Role Name",
+  ).props.onChange({ target: { value: "Updated actor" } });
   h.button("Update Role").props.onClick();
   h.next();
   await h.save();
@@ -445,20 +689,49 @@ test("existing roles with applicants are visibly locked while project updates om
   const h = editor({ lockedRoleIds: [roleId] });
   h.next();
   assert.equal(h.button("Edit").props.disabled, true);
-  assert.equal(find(h.render(), node => node.type === "button" && Array.isArray(node.props.children) && node.props.children.includes("Delete")).props.disabled, true);
-  h.next(); await h.save();
+  assert.equal(
+    find(
+      h.render(),
+      (node) =>
+        node.type === "button" &&
+        Array.isArray(node.props.children) &&
+        node.props.children.includes("Delete"),
+    ).props.disabled,
+    true,
+  );
+  h.next();
+  await h.save();
   assert.equal(h.calls[0][1].collaboratorRolesUpdate.length, 0);
 });
 
 test("scheduled dates expose the required title and preserve the chosen calendar day", async () => {
-  const h = editor(); h.next(); h.button("Edit").props.onClick();
-  find(h.render(), node => node.type === "select" && node.props["aria-label"] === "Timeline Type").props.onChange({ target: { value: "DATE_SETS" } });
-  const title = find(h.render(), node => node.props?.placeholder === "Schedule title");
+  const h = editor();
+  h.next();
+  h.button("Edit").props.onClick();
+  find(
+    h.render(),
+    (node) =>
+      node.type === "select" && node.props["aria-label"] === "Timeline Type",
+  ).props.onChange({ target: { value: "DATE_SETS" } });
+  const title = find(
+    h.render(),
+    (node) => node.props?.placeholder === "Schedule title",
+  );
   assert.ok(title);
   title.props.onChange({ target: { value: "QA rehearsal" } });
-  for (const [placeholder, value] of [["Select date", "2026-12-18"], ["Select start time", "09:00"], ["Select end time", "10:00"]])
-    find(h.render(), node => node.type === "picker" && node.props.placeholder === placeholder).props.onChange(value);
-  h.button("Update Role").props.onClick(); h.next(); await h.save();
+  for (const [placeholder, value] of [
+    ["Select date", "2026-12-18"],
+    ["Select start time", "09:00"],
+    ["Select end time", "10:00"],
+  ])
+    find(
+      h.render(),
+      (node) =>
+        node.type === "picker" && node.props.placeholder === placeholder,
+    ).props.onChange(value);
+  h.button("Update Role").props.onClick();
+  h.next();
+  await h.save();
   const schedule = h.calls[0][1].collaboratorRolesUpdate[0].data.timeLine[0];
   assert.equal(schedule.title, "QA rehearsal");
   assert.equal(schedule.date, "2026-12-18T00:00:00.000Z");
@@ -674,6 +947,95 @@ test("an incomplete create form cannot advance to roles or save", () => {
     ),
   );
   assert.equal(h.calls.length, 0);
+});
+
+test("project pickers expose mobile bounds and final submission rechecks dates before uploads", async () => {
+  const h = editor({ mode: "create" });
+  h.render();
+  const deadline = find(
+    h.render(),
+    (node) =>
+      node.type === "picker" && node.props.placeholder === "Select deadline",
+  );
+  const start = find(
+    h.render(),
+    (node) =>
+      node.type === "picker" &&
+      node.props.placeholder === "Select expected start date",
+  );
+  const end = find(
+    h.render(),
+    (node) =>
+      node.type === "picker" &&
+      node.props.placeholder === "Select expected end date",
+  );
+  assert.equal(deadline.props.min, "2026-12-01T00:00");
+  assert.equal(start.props.max, form().deadlineToApply);
+  assert.equal(end.props.min, form().expectedStartDate);
+  assert.equal(end.props.max, form().deadlineToApply);
+  h.next();
+  h.next();
+  deadline.props.onChange("2026-11-30T12:00");
+  await h.save();
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.uploads.length, 0);
+  assert.match(h.messages.at(-1), /today or later/);
+});
+
+test("native pickers forward date and time bounds to the browser input", () => {
+  const picker = load(
+    "components/widgets/collaboration/CollaborationFieldPickers.tsx",
+    {
+      "react/jsx-runtime": {
+        jsx: (type, props) => ({ type, props }),
+        jsxs: (type, props) => ({ type, props }),
+      },
+      react: {},
+      "@/components/ui/button": {},
+      "@/components/ui/dialog": {},
+      "@/components/ui/input": {},
+      "lucide-react": {},
+      sonner: {},
+    },
+  ).NativePickerField;
+  const tree = picker({
+    type: "datetime-local",
+    value: "2026-12-01T09:00",
+    placeholder: "Date",
+    min: "2026-12-01T00:00",
+    max: "2026-12-31T20:00",
+    onChange() {},
+  });
+  const input = find(tree, (node) => node.type === "input");
+  assert.equal(input.props.min, "2026-12-01T00:00");
+  assert.equal(input.props.max, "2026-12-31T20:00");
+});
+
+test("date limits use local midnight across zones and scheduled times reject daylight-saving gaps", () => {
+  const { execFileSync } = require("node:child_process");
+  const script = `
+    const fs = require('node:fs'), ts = require('typescript');
+    const api = { exports: {} };
+    new Function('module', 'exports', ts.transpileModule(fs.readFileSync('lib/utils/collaboration-editor.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS}}).outputText)(api, api.exports);
+    const utils = api.exports;
+    const role = { name: 'Role', description: 'Description', skills: [{mainCategoryId:'a',subCategoryId:'b'}],paymentDetails:{payment:'VOLUNTEER'},timeLineType:'DATE_SETS', timeLine:[{date:'2027-03-14',title:'Schedule',startTime:'02:30',endTime:'03:30',mode:'ONLINE',location:'Test',longitude:0,latitude:0}]};
+    console.log(JSON.stringify({bounds:utils.collaborationDateBounds(new Date('2026-12-01T20:00:00Z')),gap:utils.collaborationRoleError(role,{now:new Date('2027-03-01T12:00:00Z')})}));
+  `;
+  for (const [zone, day, gap] of [
+    ["Asia/Colombo", "2026-12-02", false],
+    ["America/New_York", "2026-12-01", true],
+    ["UTC", "2026-12-01", false],
+  ]) {
+    const result = JSON.parse(
+      execFileSync(process.execPath, ["-e", script], {
+        cwd: process.cwd(),
+        env: { ...process.env, TZ: zone },
+        encoding: "utf8",
+      }),
+    );
+    assert.equal(result.bounds.minDate, day, zone);
+    assert.equal(Boolean(result.gap), gap, zone);
+  }
 });
 
 test("edit route rejects invalid ids, failed detail reads and another user's project", async () => {

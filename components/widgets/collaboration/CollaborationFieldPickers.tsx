@@ -18,11 +18,15 @@ export function NativePickerField({
   value,
   placeholder,
   onChange,
+  min,
+  max,
 }: {
   type: "date" | "time" | "datetime-local";
   value?: string;
   placeholder: string;
   onChange: (value: string) => void;
+  min?: string;
+  max?: string;
 }) {
   return (
     <div className="relative">
@@ -30,6 +34,8 @@ export function NativePickerField({
         aria-label={placeholder}
         type={type}
         value={value || ""}
+        min={min}
+        max={max}
         data-placeholder={!value}
         onChange={(event) => onChange(event.target.value)}
         className="theme-form-control h-11 w-full min-w-0 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none focus:ring-2 focus:ring-primary-500"
