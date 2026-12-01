@@ -141,6 +141,7 @@ const CoverPhoto = ({ fieldChange, mediaUrl }: TCoverProfilePhotoProps) => {
         }}
       >
         <CropImgModal
+          key={media.preview}
           modalFor="cover"
           media={media}
           handleCropComplete={handleCropComplete}

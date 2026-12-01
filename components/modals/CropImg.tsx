@@ -16,6 +16,17 @@ import { FaMinus, FaPlus } from "react-icons/fa";
 import getCroppedImg from "@/lib/utils/getCroppedImg";
 import { RatioOptions } from "@/constants";
 
+const coverFormats = [
+  { id: "cover", label: "Cover", aspect: 6.8 / 2 },
+  { id: "16:9", label: "16:9", aspect: 16 / 9 },
+  { id: "4:3", label: "4:3", aspect: 4 / 3 },
+  { id: "3:2", label: "3:2", aspect: 3 / 2 },
+  { id: "1:1", label: "1:1", aspect: 1 },
+  { id: "3:4", label: "3:4", aspect: 3 / 4 },
+  { id: "2:3", label: "2:3", aspect: 2 / 3 },
+  { id: "original", label: "Original", aspect: null },
+];
+
 const CropImg = ({
   modalFor,
   media,
@@ -30,6 +41,9 @@ const CropImg = ({
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [coverFormat, setCoverFormat] = useState("cover");
+  const [originalAspect, setOriginalAspect] = useState<number | null>(null);
+  const maxZoom = modalFor === "post" ? 4.6 : 10;
   const busy = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -40,17 +54,20 @@ const CropImg = ({
   }, []);
 
   const zoomOut = () => {
-    const decrease = zoom - 0.5;
-    if (decrease > 0) {
-      setZoom(decrease);
-    }
+    setZoom(Math.max(1, zoom - 0.5));
   };
 
   const zoomIn = () => {
-    const increase = zoom + 0.5;
-    if (increase < 11) {
-      setZoom(increase);
-    }
+    setZoom(Math.min(maxZoom, zoom + 0.5));
+  };
+
+  const changeCoverFormat = (id: string) => {
+    if (busy.current || id === coverFormat) return;
+    setCoverFormat(id);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+    setError("");
   };
 
   // selecting the area pixels to be crop
@@ -99,7 +116,7 @@ const CropImg = ({
 
   return (
     <DialogContent
-      className="gap-0 rounded-2xl border-none bg-dark-250 p-0"
+      className="flex max-h-[90dvh] flex-col gap-0 overflow-y-auto rounded-2xl border-none bg-dark-250 p-0"
       aria-describedby={undefined}
       onEscapeKeyDown={(event) => {
         if (busy.current) event.preventDefault();
@@ -124,18 +141,27 @@ const CropImg = ({
         </div>
       </DialogHeader>
 
-      <div className="flex-center relative m-4 mt-0 h-[350px] w-[94%] border-none 2xl:h-[400px]">
+      <div className="flex-center relative mx-4 mb-4 h-[min(350px,40vh)] min-h-[160px] shrink-0 border-none">
         {modalFor === "cover" && (
           <Cropper
+            key={coverFormat}
             image={media.preview}
             crop={crop}
             zoom={zoom}
-            aspect={6.8 / 2}
+            aspect={
+              coverFormats.find((format) => format.id === coverFormat)
+                ?.aspect ??
+              originalAspect ??
+              6.8 / 2
+            }
+            minZoom={1}
+            maxZoom={maxZoom}
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onCropComplete={onCropComplete}
             onMediaLoaded={(res: any) => {
-              console.log(res);
+              if (res.naturalWidth > 0 && res.naturalHeight > 0)
+                setOriginalAspect(res.naturalWidth / res.naturalHeight);
             }}
           />
         )}
@@ -146,6 +172,8 @@ const CropImg = ({
             zoom={zoom}
             cropShape="round"
             aspect={1}
+            minZoom={1}
+            maxZoom={maxZoom}
             onCropChange={setCrop}
             onZoomChange={setZoom}
             onCropComplete={onCropComplete}
@@ -185,28 +213,60 @@ const CropImg = ({
         )}
       </div>
       <div className="flex-center w-full gap-2 p-4 pt-2">
-        <div
+        <button
+          type="button"
+          aria-label="Zoom out"
+          disabled={pending || zoom <= 1}
           className="cursor-pointer rounded-[1px] bg-dark-300 p-[3px] text-base text-light-900 hover:bg-dark-400"
           onClick={zoomOut}
         >
           <FaMinus />
-        </div>
+        </button>
         <Slider
-          defaultValue={[2]}
           min={1}
-          max={10}
+          max={maxZoom}
           step={0.1}
           value={[zoom]}
+          disabled={pending}
           onValueChange={(value) => setZoom(value[0])}
           className="h-1 bg-dark-400"
         />
-        <div
+        <button
+          type="button"
+          aria-label="Zoom in"
+          disabled={pending || zoom >= maxZoom}
           className="cursor-pointer rounded-[1px] bg-dark-300 p-[3px] text-base text-light-900 hover:bg-dark-400"
           onClick={zoomIn}
         >
           <FaPlus />
-        </div>
+        </button>
       </div>
+
+      {modalFor === "cover" && (
+        <div className="px-4 pb-2">
+          <p className="mb-2 text-sm font-medium text-light-900">Crop format</p>
+          <div
+            role="group"
+            aria-label="Cover photo format"
+            className="flex flex-wrap gap-2"
+          >
+            {coverFormats.map((format) => (
+              <button
+                key={format.id}
+                type="button"
+                aria-pressed={coverFormat === format.id}
+                disabled={
+                  pending || (format.id === "original" && !originalAspect)
+                }
+                onClick={() => changeCoverFormat(format.id)}
+                className={`min-h-10 rounded-lg border px-3 text-sm font-medium disabled:opacity-50 ${coverFormat === format.id ? "border-primary-500 bg-primary-500/10 text-primary-500" : "border-dark-400 bg-dark-300 text-light-900 hover:border-primary-500"}`}
+              >
+                {format.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex-center w-full">
         {modalFor === "post" && !isValues && (

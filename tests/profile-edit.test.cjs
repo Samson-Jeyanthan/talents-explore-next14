@@ -219,15 +219,26 @@ test("editing social links accepts missing protocols and preserves visibility", 
     ["", ""],
   ]) {
     const payload = body();
-    payload.moreInfo.socialLinks = [{ type: "facebook", url: input, show: false }];
+    payload.moreInfo.socialLinks = [
+      { type: "facebook", url: input, show: false },
+    ];
     const parsed = util.profileEditPayloadValidation.parse(payload);
     assert.equal(parsed.moreInfo.socialLinks[0].url, expected);
     assert.equal(parsed.moreInfo.socialLinks[0].show, false);
   }
-  for (const input of ["javascript:alert(1)", "ftp://facebook.com/qa", "not a link", "https://user:password@facebook.com/qa", "https://"]) {
+  for (const input of [
+    "javascript:alert(1)",
+    "ftp://facebook.com/qa",
+    "not a link",
+    "https://user:password@facebook.com/qa",
+    "https://",
+  ]) {
     const payload = body();
     payload.moreInfo.socialLinks = [{ type: "facebook", url: input }];
-    assert.equal(util.profileEditPayloadValidation.safeParse(payload).success, false);
+    assert.equal(
+      util.profileEditPayloadValidation.safeParse(payload).success,
+      false,
+    );
   }
 });
 
@@ -1086,7 +1097,7 @@ test("featured picker validates immediately, enforces the combined limit, and cl
   );
 });
 
-function cropper(crop) {
+function cropper(crop, options = {}) {
   const host = hooks(),
     completed = [],
     revoked = [];
@@ -1112,7 +1123,7 @@ function cropper(crop) {
   const render = () =>
     host.render(() =>
       component({
-        modalFor: "profile",
+        modalFor: options.modalFor || "profile",
         media: { preview: "blob:input" },
         handleCropComplete: (img) => completed.push(img),
       }),
@@ -1125,8 +1136,15 @@ function cropper(crop) {
       width: 20,
       height: 20,
     });
-  const done = () => find(render(), (n) => n.type === "button").props.onClick();
-  return { host, render, select, done, completed, revoked };
+  const doneButton = () =>
+    find(
+      render(),
+      (n) =>
+        n.type === "button" &&
+        ["Done", "Cropping..."].includes(n.props.children),
+    );
+  const done = () => doneButton().props.onClick();
+  return { host, render, select, done, doneButton, completed, revoked };
 }
 test("crop slider uses a numeric zoom and duplicate Done clicks crop only once", async () => {
   let calls = 0,
@@ -1135,10 +1153,7 @@ test("crop slider uses a numeric zoom and duplicate Done clicks crop only once",
     calls++;
     return new Promise((resolve) => (finish = resolve));
   });
-  assert.equal(
-    find(h.render(), (n) => n.type === "button").props.disabled,
-    true,
-  );
+  assert.equal(h.doneButton().props.disabled, true);
   h.select();
   find(h.render(), (n) => n.type === "slider").props.onValueChange([3]);
   assert.equal(find(h.render(), (n) => n.type === "cropper").props.zoom, 3);
@@ -1152,6 +1167,91 @@ test("crop slider uses a numeric zoom and duplicate Done clicks crop only once",
   finish({ croppedData: photo(), croppedPrev: "blob:result" });
   await pending;
   assert.equal(h.completed.length, 1);
+});
+
+test("cover crop formats are always available and invalidate the old crop before saving a new shape", async () => {
+  const h = cropper(
+    async (_media, pixels) => ({
+      croppedData: photo(),
+      croppedPrev: "blob:cover",
+      pixels,
+    }),
+    { modalFor: "cover" },
+  );
+  const crop = () => find(h.render(), (n) => n.type === "cropper");
+  const format = (label) =>
+    find(h.render(), (n) => n.type === "button" && n.props.children === label);
+  assert.ok(
+    find(h.render(), (n) => n.props?.["aria-label"] === "Cover photo format"),
+  );
+  assert.equal(crop().props.aspect, 3.4);
+  h.select();
+  for (const [label, aspect] of [
+    ["16:9", 16 / 9],
+    ["4:3", 4 / 3],
+    ["3:2", 3 / 2],
+    ["1:1", 1],
+    ["3:4", 3 / 4],
+    ["2:3", 2 / 3],
+    ["Cover", 3.4],
+  ]) {
+    assert.ok(format(label));
+    format(label).props.onClick();
+    assert.equal(format(label).props["aria-pressed"], true);
+    assert.equal(crop().props.aspect, aspect);
+    assert.equal(h.doneButton().props.disabled, true);
+    h.select();
+  }
+  assert.equal(format("Original").props.disabled, true);
+  crop().props.onMediaLoaded({ naturalWidth: 600, naturalHeight: 1200 });
+  assert.equal(format("Original").props.disabled, false);
+  format("Original").props.onClick();
+  assert.equal(crop().props.aspect, 0.5);
+  assert.equal(crop().props.zoom, 1);
+  await h.done();
+  assert.equal(
+    h.completed.length,
+    0,
+    "Cannot save stale crop pixels after changing formats",
+  );
+  h.select();
+  await h.done();
+  assert.equal(h.completed.length, 1);
+});
+
+test("cover zoom controls respect the same limits as the cropper and lock during saving", async () => {
+  let finish;
+  const h = cropper(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    { modalFor: "cover" },
+  );
+  const control = (label) =>
+    find(h.render(), (n) => n.props?.["aria-label"] === label);
+  const slider = () => find(h.render(), (n) => n.type === "slider");
+  assert.equal(control("Zoom out").props.disabled, true);
+  control("Zoom out").props.onClick();
+  assert.equal(find(h.render(), (n) => n.type === "cropper").props.zoom, 1);
+  slider().props.onValueChange([9.8]);
+  control("Zoom in").props.onClick();
+  assert.equal(find(h.render(), (n) => n.type === "cropper").props.zoom, 10);
+  assert.equal(control("Zoom in").props.disabled, true);
+  assert.equal(slider().props.max, 10);
+  h.select();
+  const pending = h.done();
+  assert.equal(slider().props.disabled, true);
+  assert.equal(control("Zoom out").props.disabled, true);
+  const landscape = find(
+    h.render(),
+    (n) => n.type === "button" && n.props.children === "16:9",
+  );
+  assert.equal(landscape.props.disabled, true);
+  landscape.props.onClick();
+  assert.equal(find(h.render(), (n) => n.type === "cropper").props.aspect, 3.4);
+  finish({ croppedData: photo(), croppedPrev: "blob:cover" });
+  await pending;
 });
 test("failed crops show an error and unmounting during a crop discards its result", async () => {
   const failed = cropper(async () => {
