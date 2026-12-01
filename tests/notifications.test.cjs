@@ -119,7 +119,7 @@ test("comment aliases and parent post identifiers target the comment section", (
   ])
     assert.equal(
       utils.notificationPath({ _id: id, ...details }),
-      `/post/${id}#comments`,
+      `/post/${id}?notification=${id}#comments`,
     );
 });
 test("timestamps avoid duplicated ago and absent timestamps stay absent", () => {

@@ -26,6 +26,11 @@ type Props = {
   inlineReply?: ReactNode;
   newReply?: (CommentSent & { serial: number }) | null;
   deletedReply?: { id: string; serial: number } | null;
+  notificationTarget?: {
+    commentId: string;
+    reply: IComments | null;
+    requestKey?: string;
+  };
 };
 
 function Replies({
@@ -38,6 +43,7 @@ function Replies({
   onDelete,
   replyTargetId,
   inlineReply,
+  notificationTarget,
 }: Props) {
   const { user } = useUserContext();
   const loader = useCallback(
@@ -61,6 +67,9 @@ function Replies({
   );
   const pages = useCommentPages(loader);
   const { prepend, refresh } = pages;
+  useEffect(() => {
+    if (notificationTarget?.reply) prepend(notificationTarget.reply);
+  }, [notificationTarget?.reply, prepend]);
   const handledDeletion = useRef(deletedReply?.serial);
   useEffect(() => {
     if (!newReply) return;
@@ -99,6 +108,8 @@ function Replies({
             }
             inlineReply={replyTargetId === item._id ? inlineReply : undefined}
             onReply={() => onReply(item._id, item.author, commentDetails._id)}
+            highlighted={notificationTarget?.commentId === item._id}
+            highlightKey={notificationTarget?.requestKey}
           />
         ))}
         {pages.loading && (
@@ -138,11 +149,15 @@ export default function CommentCard(props: Props) {
     onDelete,
     replyTargetId,
     inlineReply,
+    notificationTarget,
   } = props;
   const [open, setOpen] = useState(Boolean(newReply));
   useEffect(() => {
     if (newReply) setOpen(true);
   }, [newReply]);
+  useEffect(() => {
+    if (notificationTarget?.reply) setOpen(true);
+  }, [notificationTarget?.commentId, notificationTarget?.reply]);
   return (
     <article
       aria-label={`Comment by ${commentDetails.author.userName}`}
@@ -161,6 +176,8 @@ export default function CommentCard(props: Props) {
         }
         repliesOpen={open}
         onToggleReplies={() => setOpen((current) => !current)}
+        highlighted={notificationTarget?.commentId === commentDetails._id}
+        highlightKey={notificationTarget?.requestKey}
       />
       {open && <Replies {...props} />}
     </article>

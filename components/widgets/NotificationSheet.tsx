@@ -28,6 +28,7 @@ import { toast } from "sonner";
 import { useNotificationInbox } from "@/lib/hooks/useNotificationInbox";
 import {
   isUnreadNotification,
+  isCommentNotification,
   notificationPath,
   type NotificationItem,
   type NotificationPage,
@@ -58,7 +59,14 @@ export default function NotificationSheet({
     const path = notificationPath(item, user);
     if (path) {
       setOpen(false);
-      router.push(path);
+      router.push(
+        isCommentNotification(item)
+          ? path.replace(
+              "#comments",
+              `${path.includes("?") ? "&" : "?"}focus=${Date.now()}#comments`,
+            )
+          : path,
+      );
     } else
       toast.info("This notification has no linked page. You can read it here.");
   }

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   getCommentsAction,
   deleteCommentAction,
+  findNotificationCommentAction,
 } from "@/actions/comment.action";
 import { useUserContext } from "@/context/AuthProvider";
 import { useCommentPages } from "@/lib/hooks/useCommentPages";
@@ -23,6 +24,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import type { ICommentAuthor } from "@/types/post.types";
+import type { CommentReference } from "@/lib/utils/find-notification-comment";
 
 export default function CommentThread({
   postId,
@@ -30,12 +32,16 @@ export default function CommentThread({
   canComment = true,
   commentType,
   postAuthorId,
+  focusReference,
+  focusRequestKey,
 }: {
   postId: string;
   numberOfComments: number;
   canComment?: boolean;
   commentType: "MODAL" | "PAGE";
   postAuthorId?: string;
+  focusReference?: CommentReference;
+  focusRequestKey?: string;
 }) {
   const { user } = useUserContext();
   const pathname = usePathname();
@@ -77,6 +83,73 @@ export default function CommentThread({
   const [deleteError, setDeleteError] = useState("");
   const deleteInFlight = useRef(false);
   const serial = useRef(0);
+  const [focus, setFocus] = useState<{
+    rootId: string;
+    commentId: string;
+    reply: any | null;
+    requestKey?: string;
+  } | null>(null);
+  const [lookupStatus, setLookupStatus] = useState("idle");
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [lookupError, setLookupError] = useState("");
+  const { prepend } = pages;
+  const focusedCommentId = focusReference?.commentId;
+  const focusedParentId = focusReference?.parentCommentId;
+  const focusedNotificationId = focusReference?.notificationId;
+  useEffect(() => {
+    if (!focusedCommentId && !focusedNotificationId) {
+      setLookupStatus("idle");
+      setFocus(null);
+      return;
+    }
+    let current = true;
+    setLookupStatus("loading");
+    setFocus(null);
+    findNotificationCommentAction(postId, {
+      commentId: focusedCommentId,
+      parentCommentId: focusedParentId,
+      notificationId: focusedNotificationId,
+    })
+      .then((result) => {
+        if (!current) return;
+        if (result.status === "found") {
+          const root = normalizeComment(result.root, user.currentUserId);
+          const reply = result.reply
+            ? normalizeComment(result.reply, user.currentUserId)
+            : null;
+          if (!root || (result.reply && !reply)) {
+            setLookupStatus("error");
+            setLookupError("Unable to display this comment. Please try again.");
+            return;
+          }
+          prepend(root);
+          setFocus({
+            rootId: root._id,
+            commentId: result.commentId,
+            reply,
+            requestKey: focusRequestKey,
+          });
+        } else if (result.status === "error") setLookupError(result.message);
+        setLookupStatus(result.status);
+      })
+      .catch(() => {
+        if (!current) return;
+        setLookupStatus("error");
+        setLookupError("Unable to locate this comment. Please try again.");
+      });
+    return () => {
+      current = false;
+    };
+  }, [
+    postId,
+    focusedCommentId,
+    focusedParentId,
+    focusedNotificationId,
+    focusRequestKey,
+    user.currentUserId,
+    lookupAttempt,
+    prepend,
+  ]);
   useEffect(() => {
     setCount(numberOfComments);
   }, [numberOfComments, postId]);
@@ -171,6 +244,40 @@ export default function CommentThread({
           </span>
         </h2>
       </div>
+      {lookupStatus === "loading" && (
+        <p role="status" className="text-sm text-light-600">
+          Finding the comment from your notification...
+        </p>
+      )}
+      {lookupStatus === "missing" && (
+        <p
+          role="status"
+          className="rounded-xl border border-dark-400 p-3 text-sm text-light-700"
+        >
+          This comment is no longer available, or its details have changed.
+        </p>
+      )}
+      {lookupStatus === "ambiguous" && (
+        <p
+          role="status"
+          className="rounded-xl border border-dark-400 p-3 text-sm text-light-700"
+        >
+          This older notification matches more than one comment. Please view the
+          thread below.
+        </p>
+      )}
+      {lookupStatus === "error" && (
+        <div role="alert" className="text-sm text-light-700">
+          <p>{lookupError}</p>
+          <Button
+            type="button"
+            className="shad-button_secondary mt-2"
+            onClick={() => setLookupAttempt((value) => value + 1)}
+          >
+            Try finding comment again
+          </Button>
+        </div>
+      )}
       {commentType === "PAGE" && composer}
       <div
         className={`flex min-h-0 flex-col gap-4 ${commentType === "MODAL" ? "flex-1 overflow-y-auto overscroll-contain pr-1" : ""}`}
@@ -212,6 +319,7 @@ export default function CommentThread({
             deletedReply={
               deletedReply?.rootId === item._id ? deletedReply : null
             }
+            notificationTarget={focus?.rootId === item._id ? focus : undefined}
           />
         ))}
         {pages.loading && (

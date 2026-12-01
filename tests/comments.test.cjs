@@ -29,6 +29,8 @@ function load(file, mocks = {}, globals = {}) {
   return testModule.exports;
 }
 const paging = load("lib/utils/commentPages.ts");
+const focusLookup = load("lib/utils/find-notification-comment.ts", { "./commentPages": paging });
+const notificationUtils = load("lib/utils/notifications.ts");
 const item = (id) => ({
   _id: String(id),
   comment: "Text",
@@ -44,6 +46,8 @@ function api(responses, authFailure) {
   const actions = load(
     "actions/comment.action.tsx",
     {
+      "@/lib/utils/find-notification-comment": focusLookup,
+      "@/lib/utils/notifications": notificationUtils,
       "@/lib/session": {
         getAuthHeaders: async () => {
           if (authFailure) throw authFailure;

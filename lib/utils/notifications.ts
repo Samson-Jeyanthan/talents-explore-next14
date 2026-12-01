@@ -48,8 +48,8 @@ export function normalizeNotifications(
 
 export function isCommentNotification(item: NotificationItem) {
   if (
-    /comment/i.test(String(item.type || "")) ||
-    /comment/i.test(String(item.jsonKey || ""))
+    /comment|reply/i.test(String(item.type || "")) ||
+    /comment|reply/i.test(String(item.jsonKey || ""))
   )
     return true;
   return (
@@ -65,9 +65,28 @@ export function isCommentNotification(item: NotificationItem) {
     ].some(
       (field) =>
         typeof item[field] === "string" &&
-        /comment/i.test(item[field] as string),
+        /comment|reply/i.test(item[field] as string),
     )
   );
+}
+
+export function notificationCommentReference(item: NotificationItem) {
+  const records = [item, item.data, item.content].filter(
+    (value): value is Record<string, any> =>
+      !!value && typeof value === "object",
+  );
+  const firstId = (keys: string[]) =>
+    records
+      .flatMap((record) => keys.map((key) => record[key]))
+      .find(isNotificationId);
+  const replyId = firstId(["replyId", "replyCommentId"]);
+  const commentId = firstId(["commentId"]);
+  return {
+    commentId: replyId || commentId,
+    parentCommentId:
+      firstId(["rootCommentId", "parentCommentId"]) ||
+      (replyId && replyId !== commentId ? commentId : undefined),
+  };
 }
 
 export function notificationPath(
@@ -104,9 +123,15 @@ export function notificationPath(
       item.content?.postId ??
       item.contentId ??
       item.id;
-    return isNotificationId(id)
-      ? `/post/${id}${isCommentNotification(item) ? "#comments" : ""}`
-      : null;
+    if (!isNotificationId(id)) return null;
+    if (!isCommentNotification(item)) return `/post/${id}`;
+    const target = notificationCommentReference(item);
+    const params: string[] = [];
+    if (target.commentId) params.push(`comment=${target.commentId}`);
+    if (target.parentCommentId)
+      params.push(`parentComment=${target.parentCommentId}`);
+    if (isNotificationId(item._id)) params.push(`notification=${item._id}`);
+    return `/post/${id}${params.length ? `?${params.join("&")}` : ""}#comments`;
   }
   return null;
 }

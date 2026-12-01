@@ -22,6 +22,8 @@ export default function CommentCardBody({
   postAuthorId,
   onDelete,
   inlineReply,
+  highlighted = false,
+  highlightKey,
 }: {
   commentDetails: IComments;
   canReply?: boolean;
@@ -32,12 +34,38 @@ export default function CommentCardBody({
   postAuthorId?: string;
   onDelete?: () => void;
   inlineReply?: ReactNode;
+  highlighted?: boolean;
+  highlightKey?: string;
 }) {
   const { user } = useUserContext();
   const [liked, setLiked] = useState(comment.isLiked);
   const [likes, setLikes] = useState(comment.totalLikes);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const targetRef = useRef<HTMLDivElement>(null);
+  const [showHighlight, setShowHighlight] = useState(false);
+  useEffect(() => {
+    if (!highlighted) {
+      setShowHighlight(false);
+      return;
+    }
+    setShowHighlight(true);
+    const frame = window.requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      targetRef.current?.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "center",
+      });
+      targetRef.current?.focus({ preventScroll: true });
+    });
+    const timer = window.setTimeout(() => setShowHighlight(false), 6000);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [highlighted, comment._id, highlightKey]);
   useEffect(() => {
     setLiked(comment.isLiked);
     setLikes(comment.totalLikes);
@@ -77,7 +105,11 @@ export default function CommentCardBody({
     canDeleteComment(comment, user.currentUserId, postAuthorId);
   return (
     <div
-      className="flex min-w-0 gap-3"
+      ref={targetRef}
+      id={`comment-${comment._id}`}
+      tabIndex={highlighted ? -1 : undefined}
+      data-notification-highlight={showHighlight || undefined}
+      className={`flex min-w-0 scroll-mt-24 gap-3 rounded-xl outline-none transition-colors ${showHighlight ? "bg-primary-500/10 p-2 ring-2 ring-primary-500 ring-offset-2 ring-offset-dark-250" : ""}`}
       data-comment-kind={isReply ? "reply" : "comment"}
     >
       <Link

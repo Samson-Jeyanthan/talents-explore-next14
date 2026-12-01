@@ -3,10 +3,96 @@
 import { getAuthHeaders } from "@/lib/session";
 import { revalidatePath } from "next/cache";
 import { isRedirectError } from "next/dist/client/components/redirect";
+import {
+  findNotificationComment,
+  type CommentReference,
+  type CommentLookupResult,
+  type CommentFingerprint,
+} from "@/lib/utils/find-notification-comment";
+import {
+  isCommentNotification,
+  notificationPath,
+  notificationCommentReference,
+} from "@/lib/utils/notifications";
 
 const validId = (value: unknown) =>
   typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 const validPage = (page: number) => Number.isInteger(page) && page > 0;
+
+export async function findNotificationCommentAction(
+  postId: string,
+  input: CommentReference,
+): Promise<CommentLookupResult> {
+  if (
+    !validId(postId) ||
+    !input ||
+    ![input.commentId, input.parentCommentId, input.notificationId].every(
+      (id) => id === undefined || validId(id),
+    ) ||
+    (!input.commentId && !input.notificationId)
+  )
+    return { status: "error", message: "Invalid comment link." };
+  try {
+    const headers = await getAuthHeaders();
+    const signal = AbortSignal.timeout(20000);
+    let requests = 0;
+    const read = async (path: string): Promise<any[]> => {
+      if (++requests > 150) throw new Error("Comment lookup limit reached.");
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BACKEND_URL}${path}`,
+        { headers, cache: "no-store", signal },
+      );
+      const result = await response.json();
+      if (
+        !response.ok ||
+        result.status !== "7400" ||
+        !Array.isArray(result.response)
+      )
+        throw new Error("Comment lookup unavailable.");
+      return result.response;
+    };
+    let reference = input;
+    let fingerprint: CommentFingerprint | undefined;
+    if (!reference.commentId) {
+      let notification: any;
+      for (let page = 1; !notification; page++) {
+        const rows = await read(
+          `/notification?pageNumber=${page}&pageSize=100`,
+        );
+        notification = rows.find((item) => item._id === input.notificationId);
+        if (rows.length < 100) break;
+      }
+      if (
+        !notification ||
+        !isCommentNotification(notification) ||
+        !notificationPath(notification)?.startsWith(`/post/${postId}?`)
+      )
+        return { status: "missing" };
+      reference = { ...input, ...notificationCommentReference(notification) };
+      const createdAt = Date.parse(
+        notification.createdOn || notification.createdAt,
+      );
+      if (
+        !reference.commentId &&
+        typeof notification.data?.comment === "string" &&
+        validId(notification.senderId) &&
+        Number.isFinite(createdAt)
+      )
+        fingerprint = {
+          text: notification.data.comment,
+          authorId: notification.senderId,
+          createdAt,
+        };
+    }
+    return await findNotificationComment(postId, reference, read, fingerprint);
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    return {
+      status: "error",
+      message: "Unable to locate this comment right now. Please try again.",
+    };
+  }
+}
 
 async function request(
   path: string,
