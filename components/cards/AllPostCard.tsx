@@ -73,13 +73,30 @@ function AllPostCard({ allPostCard, index }: Prop) {
         </div>
       </Link>
 
-      <div className="flex w-full min-w-0 flex-col gap-2 sm:w-3/5 2xl:w-4/6 2xl:gap-1">
-        <Link
-          href={postLink}
-          className="cursor-pointer truncate text-xl font-semibold capitalize text-light-900"
-        >
-          {allPostCard.about.title}
-        </Link>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 2xl:gap-1">
+        <div className="flex min-w-0 items-start justify-between gap-2">
+          <Link
+            href={postLink}
+            className="min-w-0 flex-1 cursor-pointer truncate pt-2 text-xl font-semibold capitalize text-light-900"
+          >
+            {allPostCard.about.title}
+          </Link>
+          <div className="flex shrink-0 items-center gap-1">
+            <SharePostButton
+              postId={allPostCard._id}
+              title={allPostCard.about.title}
+              label="Share"
+              className="min-h-10 px-3"
+            />
+            <PostOptions
+              postType={allPostCard.website ? "SHARELINK" : "POST"}
+              authorId={allPostCard.author._id}
+              postId={allPostCard._id}
+              isBestWork={isPinned}
+              className="flex-center !size-10 space-x-1 !px-2"
+            />
+          </div>
+        </div>
         <p className="flex items-center gap-1 text-xs text-light-500">
           <FaLocationDot />
           {allPostCard.about.country} - {allPostCard.about.state}
@@ -100,12 +117,6 @@ function AllPostCard({ allPostCard, index }: Prop) {
           >
             View details <span aria-hidden="true">→</span>
           </Link>
-          <SharePostButton
-            postId={allPostCard._id}
-            title={allPostCard.about.title}
-            label="Share"
-            className="min-h-10 px-4"
-          />
         </div>
         <div className="mt-auto flex max-w-full flex-wrap justify-end gap-2 pt-2">
           {allPostCard.about.mainCategory && (
@@ -124,16 +135,6 @@ function AllPostCard({ allPostCard, index }: Prop) {
             </span>
           )}
         </div>
-      </div>
-
-      <div className="absolute right-2 top-2">
-        <PostOptions
-          postType={allPostCard.website ? "SHARELINK" : "POST"}
-          authorId={allPostCard.author._id}
-          postId={allPostCard._id}
-          isBestWork={isPinned}
-          className="flex-center !size-10 space-x-1 !px-2"
-        />
       </div>
     </MotionDiv>
   );
