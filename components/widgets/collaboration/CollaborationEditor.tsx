@@ -308,6 +308,11 @@ export default function CollaborationEditor({
   const [open, setOpen] = useState(false);
   const [roleIndex, setRoleIndex] = useState(-1);
   const [draft, setDraft] = useState<any>(emptyRole());
+  const roleDrafts = useRef<Record<string, any>>({});
+  const roleKeys = useRef(new WeakMap<object, string>());
+  const nextRoleKey = useRef(0);
+  const activeRoleKey = useRef("new");
+  const roleBaseline = useRef<any>(emptyRole());
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const uploadedPoster = useRef<{ file: File; poster: any } | null>(null);
@@ -379,12 +384,61 @@ export default function CollaborationEditor({
     </div>
   );
 
+  const roleKey = (role: any) => {
+    if (role.roleId) return role.roleId;
+    let key = roleKeys.current.get(role);
+    if (!key) {
+      key = `draft-${++nextRoleKey.current}`;
+      roleKeys.current.set(role, key);
+    }
+    return key;
+  };
+
   const openRole = (index = -1) => {
+    const baseline = index >= 0 ? form.roles[index] : emptyRole();
+    const key = index >= 0 ? roleKey(baseline) : "new";
+    activeRoleKey.current = key;
+    roleBaseline.current = JSON.parse(JSON.stringify(baseline));
     setRoleIndex(index);
-    setDraft(
-      index >= 0 ? JSON.parse(JSON.stringify(form.roles[index])) : emptyRole(),
-    );
+    setDraft(JSON.parse(JSON.stringify(roleDrafts.current[key] || baseline)));
     setOpen(true);
+  };
+
+  const closeRole = (nextOpen = false) => {
+    if (!nextOpen) {
+      if (JSON.stringify(draft) !== JSON.stringify(roleBaseline.current))
+        roleDrafts.current[activeRoleKey.current] = JSON.parse(
+          JSON.stringify(draft),
+        );
+      else delete roleDrafts.current[activeRoleKey.current];
+    }
+    setOpen(nextOpen);
+  };
+
+  const clearRoleDraft = () => {
+    delete roleDrafts.current[activeRoleKey.current];
+    setDraft(JSON.parse(JSON.stringify(roleBaseline.current)));
+    setLocationPicker(null);
+  };
+
+  const resumeUnfinishedRole = () => {
+    for (const key of Object.keys(roleDrafts.current)) {
+      const index =
+        key === "new"
+          ? -1
+          : form.roles.findIndex((role: any) => roleKey(role) === key);
+      if (key !== "new" && index < 0) {
+        delete roleDrafts.current[key];
+        continue;
+      }
+      setStep(1);
+      openRole(index);
+      toast.error(
+        "Finish adding or updating your unfinished role, or select Clear to discard its changes.",
+      );
+      return true;
+    }
+    return false;
   };
 
   const saveRole = () => {
@@ -403,10 +457,12 @@ export default function CollaborationEditor({
       else roles.push(draft);
       return { ...prev, roles };
     });
+    delete roleDrafts.current[activeRoleKey.current];
     setOpen(false);
   };
 
   const changeStep = (next: number) => {
+    if (next > 1 && resumeUnfinishedRole()) return;
     if (next > step) {
       for (let index = 0; index < next; index++) {
         const error = collaborationStepError(form, index, {
@@ -424,6 +480,7 @@ export default function CollaborationEditor({
 
   const submit = async () => {
     if (saving.current) return;
+    if (resumeUnfinishedRole()) return;
     for (let index = 0; index < 3; index++) {
       const error = collaborationStepError(form, index, {
         original: originalForm,
@@ -786,6 +843,16 @@ export default function CollaborationEditor({
                   Add Role
                 </Button>
               </div>
+              {Object.keys(roleDrafts.current).length > 0 ? (
+                <p
+                  role="status"
+                  className="rounded-xl border border-primary-500/30 bg-primary-500/5 p-3 text-sm text-light-900"
+                >
+                  Your unfinished role details are kept. Select Add Role or Edit
+                  to continue, or use Clear in the role form to discard the
+                  changes.
+                </p>
+              ) : null}
               {form.roles.length === 0 ? (
                 <div className="rounded-[28px] border border-dashed border-dark-300 bg-dark-200 px-4 py-14 text-center text-sm text-light-500">
                   You haven&apos;t added any roles yet.
@@ -818,7 +885,10 @@ export default function CollaborationEditor({
                           type="button"
                           className="rounded-full bg-dark-250 text-custom-100 hover:bg-dark-300"
                           disabled={lockedRoleIds.includes(role.roleId)}
-                          onClick={() =>
+                          onClick={() => {
+                            delete roleDrafts.current[
+                              roleKey(form.roles[index])
+                            ];
                             setForm((prev: any) => {
                               const roles = [...prev.roles];
                               const removed = roles[index];
@@ -830,8 +900,8 @@ export default function CollaborationEditor({
                                   ? [...prev.deleteRoleIds, removed.roleId]
                                   : prev.deleteRoleIds,
                               };
-                            })
-                          }
+                            });
+                          }}
                         >
                           <Trash2 className="mr-2 size-4" />
                           Delete
@@ -1033,8 +1103,13 @@ export default function CollaborationEditor({
         </fieldset>
       </section>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="collaboration-role-form max-h-[90vh] max-w-5xl overflow-y-auto rounded-[28px] border-dark-300 bg-dark-200 text-light-900">
+      <Dialog open={open} onOpenChange={closeRole}>
+        <DialogContent
+          className="collaboration-role-form max-h-[90vh] max-w-5xl overflow-y-auto rounded-[28px] border-dark-300 bg-dark-200 text-light-900"
+          onInteractOutside={(event) => {
+            if (locationPicker?.field === "timeline") event.preventDefault();
+          }}
+        >
           <DialogHeader>
             <DialogTitle className="text-2xl font-semibold text-light-900">
               {roleIndex >= 0 ? "Update Role" : "Add Role / Skill"}
@@ -1574,13 +1649,23 @@ export default function CollaborationEditor({
               </div>
             </div>
           </div>
+          <p className="text-xs text-light-600">
+            Closing this window keeps your unfinished changes.
+          </p>
           <DialogFooter className="gap-2">
             <Button
               type="button"
-              className="rounded-full bg-dark-250 text-light-900 hover:bg-dark-300"
-              onClick={() => setOpen(false)}
+              className="rounded-full border border-dark-400 bg-dark-250 text-light-900 hover:bg-dark-300 sm:mr-auto"
+              onClick={clearRoleDraft}
             >
-              Cancel
+              Clear
+            </Button>
+            <Button
+              type="button"
+              className="rounded-full bg-dark-250 text-light-900 hover:bg-dark-300"
+              onClick={() => closeRole()}
+            >
+              Close
             </Button>
             <Button
               type="button"

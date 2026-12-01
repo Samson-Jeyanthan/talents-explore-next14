@@ -774,7 +774,7 @@ test("rejecting an unsupported poster preserves the previous valid poster", asyn
   assert.equal(h.uploads.length, 0);
   assert.equal(h.calls[0][1].collaboration.poster.urlKey, "original");
 });
-test("role dialog cancellation does not mutate a saved role", async () => {
+test("closing a role preserves unfinished edits without changing the saved role or silently submitting", async () => {
   const h = editor();
   h.next();
   h.button("Edit").props.onClick();
@@ -785,8 +785,127 @@ test("role dialog cancellation does not mutate a saved role", async () => {
   input.props.onChange({ target: { value: "Changed" } });
   find(h.render(), (node) => node.type === "Dialog").props.onOpenChange(false);
   h.next();
+  assert.equal(
+    find(h.render(), (node) => node.type === "Dialog").props.open,
+    true,
+  );
+  assert.equal(
+    find(h.render(), (node) => node.props?.placeholder === "Role Name").props
+      .value,
+    "Changed",
+  );
+  assert.equal(h.calls.length, 0);
+  h.button("Clear").props.onClick();
+  assert.equal(
+    find(h.render(), (node) => node.props?.placeholder === "Role Name").props
+      .value,
+    "Actor",
+  );
+  h.button("Close").props.onClick();
+  h.next();
   await h.save();
   assert.equal(h.calls[0][1].collaboratorRolesUpdate.length, 0);
+});
+
+test("clicking outside or closing a new role keeps all entered fields until Clear is selected", () => {
+  const h = editor();
+  h.next();
+  const openNew = () =>
+    find(
+      h.render(),
+      (node) =>
+        node.type === "button" &&
+        Array.isArray(node.props.children) &&
+        node.props.children.includes("Add Role"),
+    ).props.onClick();
+  const field = (placeholder) =>
+    find(h.render(), (node) => node.props?.placeholder === placeholder);
+  openNew();
+  for (const [label, value] of [
+    ["Role Name", "Unfinished role"],
+    ["Sub-title", "Keep this subtitle"],
+    ["Description", "Keep this description"],
+    ["Amount", "60"],
+  ])
+    field(label).props.onChange({ target: { value } });
+  find(
+    h.render(),
+    (node) => node.props?.label === "Main Category",
+  ).props.onChange(id);
+  find(
+    h.render(),
+    (node) => node.props?.label === "Sub Category",
+  ).props.onChange(roleId);
+  find(
+    h.render(),
+    (node) =>
+      node.type === "picker" && node.props.placeholder === "Select start date",
+  ).props.onChange("2026-12-15T09:00");
+  find(h.render(), (node) => node.type === "Dialog").props.onOpenChange(false);
+  assert.ok(find(h.render(), (node) => node.props?.role === "status"));
+  openNew();
+  assert.equal(field("Role Name").props.value, "Unfinished role");
+  assert.equal(field("Sub-title").props.value, "Keep this subtitle");
+  assert.equal(field("Description").props.value, "Keep this description");
+  assert.equal(field("Amount").props.value, "60");
+  assert.equal(
+    find(h.render(), (node) => node.props?.label === "Sub Category").props
+      .value,
+    roleId,
+  );
+  assert.equal(
+    find(
+      h.render(),
+      (node) =>
+        node.type === "picker" &&
+        node.props.placeholder === "Select start date",
+    ).props.value,
+    "2026-12-15T09:00",
+  );
+  h.button("Close").props.onClick();
+  openNew();
+  assert.equal(field("Role Name").props.value, "Unfinished role");
+  h.button("Clear").props.onClick();
+  h.button("Close").props.onClick();
+  openNew();
+  assert.equal(field("Role Name").props.value, "");
+  assert.equal(field("Amount").props.value, "");
+  assert.equal(h.calls.length, 0);
+});
+
+test("new-role and existing-role drafts are separate and saving consumes the appropriate draft", async () => {
+  const h = editor();
+  h.next();
+  const field = () =>
+    find(h.render(), (node) => node.props?.placeholder === "Role Name");
+  const openNew = () =>
+    find(
+      h.render(),
+      (node) =>
+        node.type === "button" &&
+        Array.isArray(node.props.children) &&
+        node.props.children.includes("Add Role"),
+    ).props.onClick();
+  openNew();
+  field().props.onChange({ target: { value: "New draft" } });
+  h.button("Close").props.onClick();
+  h.button("Edit").props.onClick();
+  assert.equal(field().props.value, "Actor");
+  field().props.onChange({ target: { value: "Changed actor" } });
+  h.button("Close").props.onClick();
+  openNew();
+  assert.equal(field().props.value, "New draft");
+  h.button("Clear").props.onClick();
+  h.button("Close").props.onClick();
+  h.button("Edit").props.onClick();
+  assert.equal(field().props.value, "Changed actor");
+  h.button("Update Role").props.onClick();
+  h.next();
+  await h.save();
+  assert.equal(
+    h.calls[0][1].collaboratorRolesUpdate[0].data.name,
+    "Changed actor",
+  );
 });
 test("new collaboration uses the create contract and success keeps submission locked", async () => {
   const h = editor({
