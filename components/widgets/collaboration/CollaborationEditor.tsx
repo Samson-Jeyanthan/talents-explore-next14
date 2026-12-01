@@ -60,6 +60,10 @@ const payments = [
 const paymentTypes = ["PER_HOUR", "PER_DAY", "PER_WEEK", "PER_MONTH"];
 const timelineTypes = ["DATE_SETS", "BY_DATE", "BY_DAYS"];
 const modes = ["ONLINE", "MEETUP", "HYBRID"];
+const rolePanelClass =
+  "rounded-2xl border border-dark-400 bg-dark-250 p-4 shadow-md shadow-black/5 dark:shadow-black/25 sm:p-5";
+const rolePanelHeadingClass =
+  "mb-4 border-b border-dark-400 pb-3 text-base font-semibold text-primary-500";
 
 function FormInput(props: ComponentProps<typeof Input>) {
   const id = useId();
@@ -348,14 +352,14 @@ export default function CollaborationEditor({
     data: { value: string; label: string }[],
     onChange: (v: string) => void,
   ) => (
-    <div className="grid gap-1">
+    <div className="flex min-w-0 flex-col gap-2">
       <span className="text-sm font-medium text-light-700">{placeholder}</span>
       <select
         value={value || ""}
         aria-label={placeholder}
         data-placeholder={!value}
         onChange={(event) => onChange(event.target.value)}
-        className="theme-form-control h-11 rounded-2xl border border-dark-300 bg-dark-200 px-3 text-sm text-light-900 outline-none"
+        className="theme-form-control mt-auto h-11 w-full shrink-0 rounded-xl border border-dark-400 bg-dark-300 px-3 text-sm text-light-900 shadow-sm outline-none"
       >
         <option value="">Select an option</option>
         {value && !data.some((item) => item.value === value) ? (
@@ -1030,7 +1034,7 @@ export default function CollaborationEditor({
       </section>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto rounded-[28px] border-dark-300 bg-dark-200 text-light-900">
+        <DialogContent className="collaboration-role-form max-h-[90vh] max-w-5xl overflow-y-auto rounded-[28px] border-dark-300 bg-dark-200 text-light-900">
           <DialogHeader>
             <DialogTitle className="text-2xl font-semibold text-light-900">
               {roleIndex >= 0 ? "Update Role" : "Add Role / Skill"}
@@ -1039,112 +1043,131 @@ export default function CollaborationEditor({
               Add the role details, skill sets, payment, and timeline.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4">
-            <div className="grid gap-4 md:grid-cols-2">
-              <FormInput
-                value={draft.name}
-                onChange={(e) =>
-                  setDraft((p: any) => ({ ...p, name: e.target.value }))
-                }
-                placeholder="Role Name"
-                className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
-              />
-              <FormInput
-                value={draft.subtitle}
-                onChange={(e) =>
-                  setDraft((p: any) => ({ ...p, subtitle: e.target.value }))
-                }
-                placeholder="Sub-title"
-                className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
-              />
-            </div>
-            <FormTextarea
-              value={draft.description}
-              onChange={(e) =>
-                setDraft((p: any) => ({ ...p, description: e.target.value }))
-              }
-              placeholder="Description"
-              className="min-h-[180px] rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
-            />
-            <div className="grid gap-4 md:grid-cols-3">
-              <LookupSelect
-                label="Ethnicity (optional)"
-                kind="ethnic"
-                value={draft.ethnic}
-                onChange={(value) =>
-                  setDraft((previous: any) => ({ ...previous, ethnic: value }))
-                }
-              />
-              {selectComp(draft.gender, "Gender", options.gender, (v) =>
-                setDraft((p: any) => ({ ...p, gender: v })),
-              )}
-              <LookupSelect
-                label="Language (optional)"
-                kind="languages"
-                value={draft.languageSeeking}
-                onChange={(value) =>
-                  setDraft((previous: any) => ({
-                    ...previous,
-                    languageSeeking: value,
-                  }))
-                }
-              />
-            </div>
-            <div className="grid gap-4 md:grid-cols-4">
-              {selectComp(
-                draft.paymentDetails.payment,
-                "Payment",
-                payments.map((i) => ({ value: i, label: i })),
-                (v) =>
-                  setDraft((p: any) => ({
-                    ...p,
-                    paymentDetails: { ...p.paymentDetails, payment: v },
+          <div className="grid gap-5">
+            <section className={rolePanelClass}>
+              <h3 className={rolePanelHeadingClass}>Role details</h3>
+              <div className="grid gap-4">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <FormInput
+                    value={draft.name}
+                    onChange={(e) =>
+                      setDraft((p: any) => ({ ...p, name: e.target.value }))
+                    }
+                    placeholder="Role Name"
+                    className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
+                  />
+                  <FormInput
+                    value={draft.subtitle}
+                    onChange={(e) =>
+                      setDraft((p: any) => ({ ...p, subtitle: e.target.value }))
+                    }
+                    placeholder="Sub-title"
+                    className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
+                  />
+                </div>
+                <FormTextarea
+                  value={draft.description}
+                  onChange={(e) =>
+                    setDraft((p: any) => ({
+                      ...p,
+                      description: e.target.value,
+                    }))
+                  }
+                  placeholder="Description"
+                  className="min-h-[180px] rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
+                />
+              </div>
+            </section>
+            <section className={rolePanelClass}>
+              <h3 className={rolePanelHeadingClass}>Talent preferences</h3>
+              <div className="grid gap-4 md:grid-cols-3">
+                <LookupSelect
+                  label="Ethnicity (optional)"
+                  searchable={false}
+                  kind="ethnic"
+                  value={draft.ethnic}
+                  onChange={(value) =>
+                    setDraft((previous: any) => ({
+                      ...previous,
+                      ethnic: value,
+                    }))
+                  }
+                />
+                {selectComp(draft.gender, "Gender", options.gender, (v) =>
+                  setDraft((p: any) => ({ ...p, gender: v })),
+                )}
+                <LookupSelect
+                  label="Language (optional)"
+                  searchable={false}
+                  kind="languages"
+                  value={draft.languageSeeking}
+                  onChange={(value) =>
+                    setDraft((previous: any) => ({
+                      ...previous,
+                      languageSeeking: value,
+                    }))
+                  }
+                />
+              </div>
+            </section>
+            <section className={rolePanelClass}>
+              <h3 className={rolePanelHeadingClass}>Payment details</h3>
+              <div className="grid gap-4 md:grid-cols-4">
+                {selectComp(
+                  draft.paymentDetails.payment,
+                  "Payment",
+                  payments.map((i) => ({ value: i, label: i })),
+                  (v) =>
+                    setDraft((p: any) => ({
+                      ...p,
+                      paymentDetails: { ...p.paymentDetails, payment: v },
+                    })),
+                )}
+                {selectComp(
+                  draft.paymentDetails.currency,
+                  "Currency (optional)",
+                  ["GBP", "USD", "INR", "EUR"].map((value) => ({
+                    value,
+                    label: value,
                   })),
-              )}
-              {selectComp(
-                draft.paymentDetails.currency,
-                "Currency (optional)",
-                ["GBP", "USD", "INR", "EUR"].map((value) => ({
-                  value,
-                  label: value,
-                })),
-                (value) =>
-                  setDraft((p: any) => ({
-                    ...p,
-                    paymentDetails: {
-                      ...p.paymentDetails,
-                      currency: value,
-                    },
-                  })),
-              )}
-              <FormInput
-                value={draft.paymentDetails.amount}
-                onChange={(e) =>
-                  setDraft((p: any) => ({
-                    ...p,
-                    paymentDetails: {
-                      ...p.paymentDetails,
-                      amount: e.target.value,
-                    },
-                  }))
-                }
-                placeholder="Amount"
-                className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
-              />
-              {selectComp(
-                draft.paymentDetails.type,
-                "Charge Type",
-                paymentTypes.map((i) => ({ value: i, label: i })),
-                (v) =>
-                  setDraft((p: any) => ({
-                    ...p,
-                    paymentDetails: { ...p.paymentDetails, type: v },
-                  })),
-              )}
-            </div>
-            <div className="rounded-[24px] border border-dark-300 bg-dark-250 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-base font-semibold text-light-900">
+                  (value) =>
+                    setDraft((p: any) => ({
+                      ...p,
+                      paymentDetails: {
+                        ...p.paymentDetails,
+                        currency: value,
+                      },
+                    })),
+                )}
+                <FormInput
+                  value={draft.paymentDetails.amount}
+                  onChange={(e) =>
+                    setDraft((p: any) => ({
+                      ...p,
+                      paymentDetails: {
+                        ...p.paymentDetails,
+                        amount: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="Amount"
+                  className="h-11 rounded-2xl border-dark-300 bg-dark-250 text-light-900 placeholder:text-light-500"
+                />
+                {selectComp(
+                  draft.paymentDetails.type,
+                  "Charge Type",
+                  paymentTypes.map((i) => ({ value: i, label: i })),
+                  (v) =>
+                    setDraft((p: any) => ({
+                      ...p,
+                      paymentDetails: { ...p.paymentDetails, type: v },
+                    })),
+                )}
+              </div>
+            </section>
+            <div className={rolePanelClass}>
+              <div className="flex items-center justify-between gap-3 border-b border-dark-400 pb-3">
+                <h3 className="text-base font-semibold text-primary-500">
                   Skills
                 </h3>
                 <Button
@@ -1173,10 +1196,11 @@ export default function CollaborationEditor({
                 {draft.skills.map((skill: any, index: number) => (
                   <div
                     key={`skill-${index}`}
-                    className="grid gap-3 rounded-[20px] border border-dark-300 bg-dark-200 p-4 md:grid-cols-2 xl:grid-cols-4"
+                    className="grid gap-3 rounded-xl border border-dark-400 bg-dark-200 p-4 shadow-sm md:grid-cols-2 xl:grid-cols-4"
                   >
                     <LookupSelect
                       label="Main Category"
+                      searchable={false}
                       kind="categories"
                       value={skill.mainCategoryId}
                       onChange={(value) =>
@@ -1198,6 +1222,7 @@ export default function CollaborationEditor({
                     />
                     <LookupSelect
                       label="Sub Category"
+                      searchable={false}
                       kind="subcategories"
                       parent={skill.mainCategoryId}
                       value={skill.subCategoryId}
@@ -1219,6 +1244,7 @@ export default function CollaborationEditor({
                     />
                     <LookupSelect
                       label="Skill (optional)"
+                      searchable={false}
                       kind="skills"
                       parent={skill.subCategoryId}
                       value={skill.skillId || ""}
@@ -1262,10 +1288,10 @@ export default function CollaborationEditor({
                 ))}
               </div>
             </div>
-            <div className="rounded-[24px] border border-dark-300 bg-dark-250 p-4">
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className={rolePanelClass}>
+              <div className="flex flex-col gap-3 border-b border-dark-400 pb-3 md:flex-row md:items-center md:justify-between">
                 <div>
-                  <h3 className="text-base font-semibold text-light-900">
+                  <h3 className="text-base font-semibold text-primary-500">
                     Timeline
                   </h3>
                   <p className="text-xs text-light-500">

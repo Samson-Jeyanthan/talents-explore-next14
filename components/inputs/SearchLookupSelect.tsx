@@ -12,6 +12,7 @@ export default function LookupSelect({
   parent = "",
   shared = false,
   disabled = false,
+  searchable = true,
 }: {
   label: string;
   value: string;
@@ -20,6 +21,7 @@ export default function LookupSelect({
   parent?: string;
   shared?: boolean;
   disabled?: boolean;
+  searchable?: boolean;
 }) {
   const id = useId();
   const [options, setOptions] = useState<FilterOption[]>([]);
@@ -60,7 +62,7 @@ export default function LookupSelect({
   const filtered = options.filter((option) =>
     option.label
       .toLocaleLowerCase()
-      .includes(search.trim().toLocaleLowerCase()),
+      .includes(searchable ? search.trim().toLocaleLowerCase() : ""),
   );
   const selected = options.find((option) => option.value === value);
   return (
@@ -68,19 +70,21 @@ export default function LookupSelect({
       <label htmlFor={id} className="text-sm font-medium text-light-700">
         {label}
       </label>
-      <input
-        type="search"
-        value={search}
-        disabled={unavailable}
-        aria-label={`Search ${label.toLowerCase()}`}
-        aria-controls={id}
-        placeholder={`Search ${label.toLowerCase()}`}
-        className="shad-form-input w-full"
-        onChange={(event) => setSearch(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.preventDefault();
-        }}
-      />
+      {searchable && (
+        <input
+          type="search"
+          value={search}
+          disabled={unavailable}
+          aria-label={`Search ${label.toLowerCase()}`}
+          aria-controls={id}
+          placeholder={`Search ${label.toLowerCase()}`}
+          className="shad-form-input w-full"
+          onChange={(event) => setSearch(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+        />
+      )}
       <select
         id={id}
         value={value}
@@ -113,7 +117,7 @@ export default function LookupSelect({
           </option>
         ))}
       </select>
-      {!unavailable && search.trim() && !filtered.length && (
+      {searchable && !unavailable && search.trim() && !filtered.length && (
         <p role="status" className="text-xs text-light-600">
           No matching options. Try another search.
         </p>
