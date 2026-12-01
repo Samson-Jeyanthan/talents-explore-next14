@@ -53,9 +53,13 @@ export const EducationCard = ({ data, index, length, dataArray }: EProp) => {
       viewport={{ amount: 0 }}
       className={`${index < length - 1 ? "border-b-2 border-dark-400" : ""} professional-info-card`}
     >
-      <h1 className="max-w-[85%] text-[13px] text-light-900">{data.course}</h1>
-      <h2 className="text-[13px] text-light-500">{data.institution}</h2>
-      <div className="flex items-center gap-2 text-xs text-light-500">
+      <h1 className="max-w-[85%] break-words text-base font-bold text-light-900">
+        {data.course}
+      </h1>
+      <h2 className="text-[13px] font-medium text-red-600 dark:text-red-400">
+        {data.institution}
+      </h2>
+      <div className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400">
         <p>{data.from}</p>
         <p>-</p>
         <p>{educationEndValue(data.to) === "present" ? "Present" : data.to}</p>
@@ -86,10 +90,12 @@ export const LanguageCard = ({ index, length, data, dataArray }: LProp) => {
       viewport={{ amount: 0 }}
       className={`${index < length - 1 ? "border-b-2 border-dark-400" : ""}  professional-info-card`}
     >
-      <h1 className="max-w-[85%] text-[13px] text-light-900">
+      <h1 className="max-w-[85%] break-words text-base font-bold text-light-900">
         {data.languageName}
       </h1>
-      <p className="text-xs text-light-500">{data.level}</p>
+      <p className="text-xs font-medium text-red-600 dark:text-red-400">
+        {data.level}
+      </p>
       <div className="pro-info-options-wrap">
         <ProInfoEditOptions
           cardName="language"
@@ -118,9 +124,15 @@ export const AwardCard = ({ data, index, length, dataArray }: AProp) => {
       className={`${index < length - 1 ? "border-b-2 border-dark-400" : ""} 
       professional-info-card`}
     >
-      <h1 className="max-w-[85%] text-[13px] text-light-900">{data.name}</h1>
-      <p className="text-xs text-light-500">{data.givenBy}</p>
-      <p className="text-xs text-light-500">{data.year}</p>
+      <h1 className="max-w-[85%] break-words text-base font-bold text-light-900">
+        {data.name}
+      </h1>
+      <p className="text-xs font-medium text-red-600 dark:text-red-400">
+        {data.givenBy}
+      </p>
+      <p className="text-xs font-medium text-red-600 dark:text-red-400">
+        {data.year}
+      </p>
       {url ? (
         <a
           href={url}
