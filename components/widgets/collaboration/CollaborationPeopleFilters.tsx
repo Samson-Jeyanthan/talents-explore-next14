@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Filter } from "lucide-react";
 import LookupSelect from "@/components/inputs/SearchLookupSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -95,7 +96,11 @@ export default function CollaborationPeopleFilters({
           />
         </label>
         <details>
-          <summary className="cursor-pointer text-sm text-light-700">
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-lg text-sm font-medium text-light-900 outline-none focus-visible:ring-2 focus-visible:ring-primary-500 [&::-webkit-details-marker]:hidden">
+            <Filter
+              aria-hidden="true"
+              className="size-4 shrink-0 text-primary-500"
+            />
             Filter people
           </summary>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
