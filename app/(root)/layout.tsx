@@ -1,6 +1,7 @@
 import React from "react";
 import { LeftSidebar, Navbar } from "@/components/widgets";
 import { getSession } from "@/lib/session";
+import StartupAdvertisement from "@/components/widgets/StartupAdvertisement";
 // import { getSession } from "@/lib/session";
 
 type Props = {
@@ -11,6 +12,7 @@ const layout = async ({ children }: Props) => {
 
   return (
     <main className="!relative flex !min-h-screen w-full min-w-0 bg-dark-200 pt-0">
+      {session ? <StartupAdvertisement /> : null}
       {session ? <LeftSidebar /> : null}
       <section className="!relative flex w-full min-w-0 flex-col items-center bg-dark-200">
         {session ? <Navbar userId={session} /> : null}
