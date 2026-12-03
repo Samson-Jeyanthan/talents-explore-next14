@@ -36,6 +36,7 @@ type ChatMessagesParams = {
   direction?: "up" | "down";
   pageSize?: number;
   expectedViewerId?: string;
+  throwOnFailure?: boolean;
 };
 
 type SendChatMessagePayload = ChatMessageInput;
@@ -233,7 +234,6 @@ export async function getChatRoomsAction(
         params: {
           userId: user._id,
           pageNumber,
-          pageNo: pageNumber,
           pageSize,
         },
       },
@@ -269,7 +269,6 @@ export async function getGroupChatRoomsAction(pageNumber = 1, pageSize = 10) {
         params: {
           userId: user._id,
           pageNumber,
-          pageNo: pageNumber,
           pageSize,
         },
       },
@@ -329,16 +328,18 @@ async function readChatMembers(token: string, user: any, roomId: string) {
   const list = response.data?.response?.list;
   if (response.data?.status !== SUCCESS_STATUS || !Array.isArray(list))
     return { status: "400", list: [], info: null };
-  const belongsToViewer = groupMemberAllowed(user, list);
   const info = response.data.response.info;
+  const isGroup =
+    info?.type?.toUpperCase() === "GROUP" ||
+    list.some((member: any) => member?.roomType?.toLowerCase() === "group");
+  // Group socket leave/disconnect history is not a collaboration permission.
+  // Current owner/role authorization below controls re-entry for old members.
+  const belongsToViewer = groupMemberAllowed(user, list, isGroup);
   if (
     !belongsToViewer ||
     (user.isTalent !== true && !["CHAT", "REQUEST"].includes(info?.type))
   )
     return { status: "403", list: [], info: null };
-  const isGroup =
-    info?.type?.toUpperCase() === "GROUP" ||
-    list.some((member: any) => member?.roomType?.toLowerCase() === "group");
   if (isGroup) {
     if (user.isTalent !== true) return { status: "403", list: [], info: null };
     const group = await axios.get(
@@ -415,18 +416,22 @@ export async function getChatMessagesAction({
   direction = "down",
   pageSize = 10,
   expectedViewerId,
+  throwOnFailure = false,
 }: ChatMessagesParams) {
   try {
     const { token, user } = await getCurrentUserResponse();
 
     if (!token || !user?._id || !roomId) {
+      if (throwOnFailure) throw new Error("Conversation unavailable.");
       return [];
     }
     if (
       (expectedViewerId && user._id !== expectedViewerId) ||
       (await readChatMembers(token, user, roomId)).status !== SUCCESS_STATUS
-    )
+    ) {
+      if (throwOnFailure) throw new Error("Conversation unavailable.");
       return [];
+    }
 
     const response = await axios.get(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/chat/getMessages`,
@@ -443,13 +448,15 @@ export async function getChatMessagesAction({
     );
 
     const messages = normalizeChatMessagesResponse(response.data);
-    if (response.data?.status === SUCCESS_STATUS || messages.length > 0) {
+    if (response.data?.status === SUCCESS_STATUS) {
       return messages;
     }
 
+    if (throwOnFailure) throw new Error("Unable to load messages.");
     return [];
   } catch (error) {
     if (isRedirectError(error)) throw error;
+    if (throwOnFailure) throw new Error("Unable to load messages.");
     console.error("getChatMessagesAction failed:");
     return [];
   }
@@ -461,6 +468,7 @@ export async function getGroupChatSnapshotAction(
 ) {
   try {
     const { token, user } = await getCurrentUserResponse();
+    if (!token || !user?._id) return { status: "400", list: [], messages: [] };
     if (user?._id !== expectedViewerId)
       return { status: "403", list: [], messages: [] };
     const members = await readChatMembers(token, user, roomId);

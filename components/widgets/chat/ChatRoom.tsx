@@ -35,6 +35,11 @@ import type { SharedPost } from "@/lib/utils/postSharing";
 import { chatEntityId, chatCollaborationHref } from "@/lib/utils/chat-header";
 import ChatHeaderActions from "./ChatHeaderActions";
 import ChatAccessNotice from "./ChatAccessNotice";
+import {
+  chatMessageIds,
+  mergeChatMessages,
+  reconcileChatSnapshot,
+} from "@/lib/utils/chat-messages";
 
 type CurrentUser = {
   _id: string;
@@ -102,10 +107,21 @@ function ChatRoom({
   const [typing, setTyping] = useState<any>(null);
   const [accessDenied, setAccessDenied] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [hasOlder, setHasOlder] = useState(true);
+  const [syncError, setSyncError] = useState(false);
   const [deleteMessageId, setDeleteMessageId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
   const socketRef = useRef<Socket | null>(null);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const followLatest = useRef(true);
+  const olderScroll = useRef<{ height: number; top: number } | null>(null);
+  const loadingOlder = useRef(false);
+  const deletingMessage = useRef(false);
+  const acceptingRequest = useRef(false);
+  const deletedIds = useRef(new Set<string>());
   const activeUserId = currentUser?._id || "";
   const activeUserName = currentUser?.userName || "";
   const sessionKey = `${activeUserId}:${roomId}`;
@@ -175,7 +191,13 @@ function ChatRoom({
 
   useEffect(() => {
     const container = listRef.current;
-    if (container) {
+    if (!container) return;
+    if (olderScroll.current) {
+      const previous = olderScroll.current;
+      container.scrollTop =
+        previous.top + container.scrollHeight - previous.height;
+      olderScroll.current = null;
+    } else if (followLatest.current) {
       container.scrollTop = container.scrollHeight;
     }
   }, [messages]);
@@ -185,15 +207,26 @@ function ChatRoom({
       return;
     }
 
-    // Group updates go through the server's current membership and role checks.
-    // The shared socket accepts client-supplied room/user IDs, so do not join
-    // collaboration groups through it or deliver its unchecked payloads.
+    // Join only after the server verifies current membership and role access.
+    // Socket events are notifications to refetch, never trusted message content.
     if (initialType === "group") {
       let stopped = false;
       let pending = false;
+      let socket: Socket | null = null;
+      let verifiedMembers: any[] = [];
+      let typingTimer: number | undefined;
+      const disconnectGroup = () => {
+        if (typingTimer !== undefined) window.clearTimeout(typingTimer);
+        // The backend's leave event changes group membership. Navigating away
+        // only closes this connection; it must not remove the collaborator.
+        socket?.disconnect();
+        if (socketRef.current === socket) socketRef.current = null;
+        socket = null;
+      };
       const refresh = async () => {
         if (pending || stopped) return;
         pending = true;
+        const knownAtRequest = chatMessageIds(messagesRef.current);
         try {
           const snapshot = await getGroupChatSnapshotAction(
             roomId,
@@ -202,28 +235,79 @@ function ChatRoom({
           if (stopped || activeRoom.current !== sessionKey) return;
           if (snapshot.status === "403") {
             stopped = true;
+            disconnectGroup();
+            setTyping(null);
             setMessages([]);
             setMembers([]);
             setAccessDenied(true);
           } else if (snapshot.status === "7400") {
+            verifiedMembers = snapshot.list;
+            setSyncError(false);
             setMembers(snapshot.list);
-            setMessages((previous) => {
-              const latest = new Map(
-                snapshot.messages.map((message: any) => [message._id, message]),
-              );
-              const ids = new Set(previous.map((message) => message._id));
-              return [
-                ...previous.map(
-                  (message) => latest.get(message._id) || message,
+            setMessages((previous) =>
+              reconcileChatSnapshot(
+                previous,
+                snapshot.messages.filter(
+                  (message: any) => !deletedIds.current.has(message._id),
                 ),
-                ...snapshot.messages
-                  .filter((message: any) => !ids.has(message._id))
-                  .reverse(),
-              ];
-            });
-          }
+                knownAtRequest,
+                100,
+              ),
+            );
+            if (!socket) {
+              socket = io(`${getSocketEndpoint()}/stream`, {
+                timeout: 20000,
+                transports: ["websocket"],
+                reconnectionAttempts: 500,
+              });
+              socketRef.current = socket;
+              socket.on("connect", () => {
+                if (stopped || activeRoom.current !== sessionKey) return;
+                // Mobile's join event also acknowledges that the room was read.
+                socket?.emit("join", { roomId, userId: activeUserId });
+                refresh();
+              });
+              const changed = (event: any) => {
+                if (
+                  stopped ||
+                  activeRoom.current !== sessionKey ||
+                  (event?.roomId && event.roomId !== roomId)
+                )
+                  return;
+                refresh();
+              };
+              socket.on("newMessage", changed);
+              socket.on("messageDeleted", changed);
+              socket.on("typing", (event: any) => {
+                if (
+                  stopped ||
+                  activeRoom.current !== sessionKey ||
+                  (event?.roomId && event.roomId !== roomId)
+                )
+                  return;
+                const id = chatEntityId(event?.userId);
+                if (
+                  !id ||
+                  id === chatEntityId(activeUserId) ||
+                  !verifiedMembers.some(
+                    (member) =>
+                      chatEntityId(member.userId) === id &&
+                      member.adminBlock !== true,
+                  )
+                )
+                  return;
+                if (typingTimer !== undefined) window.clearTimeout(typingTimer);
+                setTyping(
+                  event.isTyping ? { userId: id, isTyping: true } : null,
+                );
+                if (event.isTyping)
+                  typingTimer = window.setTimeout(() => setTyping(null), 5000);
+              });
+            }
+          } else setSyncError(true);
         } catch {
           // A temporary connection failure does not revoke membership.
+          if (!stopped && activeRoom.current === sessionKey) setSyncError(true);
         } finally {
           pending = false;
         }
@@ -233,6 +317,7 @@ function ChatRoom({
       window.addEventListener("focus", refresh);
       return () => {
         stopped = true;
+        disconnectGroup();
         window.clearInterval(timer);
         window.removeEventListener("focus", refresh);
       };
@@ -258,18 +343,11 @@ function ChatRoom({
       )
         return;
       setMessages((prev) => {
-        if (prev.some((item) => item?._id === data?._id)) {
+        if (!data?._id || deletedIds.current.has(data._id)) {
           return prev;
         }
 
-        return [...prev, data];
-      });
-
-      requestAnimationFrame(() => {
-        const container = listRef.current;
-        if (container) {
-          container.scrollTop = container.scrollHeight;
-        }
+        return mergeChatMessages(prev, [data]);
       });
     });
 
@@ -302,34 +380,52 @@ function ChatRoom({
   };
 
   const loadOlderMessages = () => {
-    const firstMessageId = messages.find((item) => !item?.type)?._id;
+    if (loadingOlder.current || !hasOlder) return;
+    const firstMessageId = messages.find((item) => item?.type !== "date")?._id;
 
     if (!firstMessageId) {
       return;
     }
 
+    loadingOlder.current = true;
     setIsLoadingOlder(true);
+    setHistoryError("");
 
     startTransition(async () => {
-      const older = await getChatMessagesAction({
-        roomId,
-        expectedViewerId: activeUserId,
-        direction: "up",
-        id: firstMessageId,
-        pageSize: 10,
-      });
-      if (activeRoom.current !== sessionKey) return;
-
-      if (Array.isArray(older) && older.length > 0) {
-        const prepared = [...older].reverse();
-        setMessages((prev) => {
-          const ids = new Set(prev.map((item) => item?._id));
-          const next = prepared.filter((item) => !ids.has(item?._id));
-          return [...next, ...prev];
+      try {
+        const older = await getChatMessagesAction({
+          roomId,
+          expectedViewerId: activeUserId,
+          direction: "up",
+          id: firstMessageId,
+          pageSize: 10,
+          throwOnFailure: true,
         });
-      }
+        if (activeRoom.current !== sessionKey) return;
 
-      setIsLoadingOlder(false);
+        if (Array.isArray(older) && older.length > 0) {
+          const container = listRef.current;
+          if (container)
+            olderScroll.current = {
+              height: container.scrollHeight,
+              top: container.scrollTop,
+            };
+          setMessages((prev) => {
+            const merged = mergeChatMessages(
+              prev,
+              older.filter((item) => !deletedIds.current.has(item._id)),
+            );
+            if (merged === prev) olderScroll.current = null;
+            return merged;
+          });
+        } else setHasOlder(false);
+      } catch {
+        if (activeRoom.current === sessionKey)
+          setHistoryError("Unable to load older messages. Please try again.");
+      } finally {
+        loadingOlder.current = false;
+        if (activeRoom.current === sessionKey) setIsLoadingOlder(false);
+      }
     });
   };
 
@@ -361,6 +457,7 @@ function ChatRoom({
           res?.message || "Unable to send your message. Please try again.",
       };
     if (activeRoom.current !== sessionKey) return { success: true };
+    followLatest.current = true;
 
     const result = res.response?.message || res.response?.data || res.response;
     if (result && typeof result === "object" && result._id) {
@@ -371,13 +468,7 @@ function ChatRoom({
         createdAt: new Date().toISOString(),
         ...result,
       };
-      setMessages((prev) =>
-        prev.some((item) => item?._id === saved._id)
-          ? prev.map((item) =>
-              item?._id === saved._id ? { ...item, ...saved } : item,
-            )
-          : [...prev, saved],
-      );
+      setMessages((prev) => mergeChatMessages(prev, [saved]));
     }
 
     // The backend has acknowledged the send. A failed list refresh must not
@@ -395,10 +486,12 @@ function ChatRoom({
         Array.isArray(latest) &&
         latest.length
       ) {
-        setMessages((prev) => {
-          const ids = new Set(prev.map((item) => item?._id));
-          return [...prev, ...latest.filter((item) => !ids.has(item?._id))];
-        });
+        setMessages((prev) =>
+          mergeChatMessages(
+            prev,
+            latest.filter((item) => !deletedIds.current.has(item._id)),
+          ),
+        );
       }
       if (
         (!result || typeof result !== "object" || !result._id) &&
@@ -414,46 +507,63 @@ function ChatRoom({
   };
 
   const handleDeleteMessage = () => {
-    if (!deleteMessageId) {
+    if (!deleteMessageId || deletingMessage.current) {
       return;
     }
 
+    deletingMessage.current = true;
     startTransition(async () => {
-      const res = await deleteChatMessageAction(
-        roomId,
-        deleteMessageId,
-        activeUserId,
-      );
-      if (activeRoom.current !== sessionKey) return;
+      try {
+        const res = await deleteChatMessageAction(
+          roomId,
+          deleteMessageId,
+          activeUserId,
+        );
+        if (activeRoom.current !== sessionKey) return;
 
-      if (!res || res.status !== "7400") {
-        toast.error("Couldn't delete message", { duration: 4000 });
-        return;
+        if (!res || res.status !== "7400") {
+          toast.error("Couldn't delete message", { duration: 4000 });
+          return;
+        }
+
+        deletedIds.current.add(deleteMessageId);
+        setMessages((prev) =>
+          prev.filter((item) => item?._id !== deleteMessageId),
+        );
+        setDeleteMessageId(null);
+      } catch {
+        if (activeRoom.current === sessionKey)
+          toast.error("Couldn't delete message. Please try again.");
+      } finally {
+        deletingMessage.current = false;
       }
-
-      setMessages((prev) =>
-        prev.filter((item) => item?._id !== deleteMessageId),
-      );
-      setDeleteMessageId(null);
     });
   };
 
   const handleAcceptRequest = () => {
-    if (!chatInfo?._id) {
+    if (!chatInfo?._id || acceptingRequest.current) {
       return;
     }
 
+    acceptingRequest.current = true;
     startTransition(async () => {
-      const res = await acceptChatRequestAction(chatInfo._id, activeUserId);
-      if (activeRoom.current !== sessionKey) return;
+      try {
+        const res = await acceptChatRequestAction(chatInfo._id, activeUserId);
+        if (activeRoom.current !== sessionKey) return;
 
-      if (!res || res.status !== "7400") {
-        toast.error("Couldn't accept request", { duration: 4000 });
-        return;
+        if (!res || res.status !== "7400") {
+          toast.error("Couldn't accept request", { duration: 4000 });
+          return;
+        }
+
+        await refreshChatMeta();
+        toast.success("Message request accepted", { duration: 3000 });
+      } catch {
+        if (activeRoom.current === sessionKey)
+          toast.error("Couldn't accept request. Please try again.");
+      } finally {
+        acceptingRequest.current = false;
       }
-
-      await refreshChatMeta();
-      toast.success("Message request accepted", { duration: 3000 });
     });
   };
 
@@ -511,17 +621,45 @@ function ChatRoom({
           ) : null}
 
           <div className="border-b border-dark-300 px-4 py-3">
+            {syncError && (
+              <p role="status" className="mb-2 text-sm text-light-600">
+                Unable to refresh messages. Reconnecting automatically…
+              </p>
+            )}
+            {historyError && (
+              <p
+                role="alert"
+                className="mb-2 text-sm text-red-700 dark:text-red-300"
+              >
+                {historyError}
+              </p>
+            )}
             <Button
               type="button"
-              disabled={isLoadingOlder || isPending}
+              disabled={isLoadingOlder || isPending || !hasOlder}
               className="rounded-full bg-dark-250 text-light-500 hover:text-light-900"
               onClick={loadOlderMessages}
             >
-              {isLoadingOlder ? "Loading..." : "Load older messages"}
+              {isLoadingOlder
+                ? "Loading..."
+                : hasOlder
+                  ? "Load older messages"
+                  : "No older messages"}
             </Button>
           </div>
 
-          <div ref={listRef} className="flex-1 overflow-y-auto p-4">
+          <div
+            ref={listRef}
+            className="min-h-0 flex-1 overflow-y-auto p-4"
+            onScroll={(event) => {
+              const container = event.currentTarget;
+              followLatest.current =
+                container.scrollHeight -
+                  container.scrollTop -
+                  container.clientHeight <
+                80;
+            }}
+          >
             <div className="flex flex-col gap-3">
               {messages.length === 0 ? (
                 <div className="rounded-[22px] border border-dashed border-dark-300 bg-dark-250 px-4 py-10 text-center text-sm text-light-500">
@@ -559,7 +697,8 @@ function ChatRoom({
                   );
                 }
 
-                const isOwn = item?.userId === activeUserId;
+                const isOwn =
+                  chatEntityId(item?.userId) === chatEntityId(activeUserId);
 
                 return (
                   <div
@@ -577,6 +716,17 @@ function ChatRoom({
                           : "bg-dark-250 text-light-900",
                       )}
                     >
+                      {initialType === "group" && !isOwn && (
+                        <p className="mb-1 text-xs font-semibold text-primary-500">
+                          {item?.userName ||
+                            members.find(
+                              (member) =>
+                                chatEntityId(member.userId) ===
+                                chatEntityId(item.userId),
+                            )?.userName ||
+                            "Participant"}
+                        </p>
+                      )}
                       {item?.media ? (
                         <ChatMessageMedia
                           media={item.media}
@@ -596,6 +746,7 @@ function ChatRoom({
                         {isOwn ? (
                           <button
                             type="button"
+                            aria-label="Delete message"
                             className="inline-flex items-center"
                             onClick={() => setDeleteMessageId(item?._id)}
                           >

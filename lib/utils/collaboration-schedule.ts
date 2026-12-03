@@ -106,7 +106,11 @@ export function canUseCollaborationChat(viewer: any, details: any): boolean {
       ),
   );
 }
-export function groupMemberAllowed(viewer: any, members: any[]): boolean {
+export function groupMemberAllowed(
+  viewer: any,
+  members: any[],
+  allowInactive = false,
+): boolean {
   const id = collaborationSelection(viewer);
   return (
     !!id &&
@@ -114,9 +118,11 @@ export function groupMemberAllowed(viewer: any, members: any[]): boolean {
     members.some(
       (member) =>
         collaborationSelection(member?.userId) === id &&
-        member?.isLeft !== true &&
-        member?.status !== 0 &&
-        member?.status !== "0",
+        member?.adminBlock !== true &&
+        (allowInactive ||
+          (member?.isLeft !== true &&
+            member?.status !== 0 &&
+            member?.status !== "0")),
     )
   );
 }

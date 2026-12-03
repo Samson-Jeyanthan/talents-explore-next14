@@ -102,7 +102,7 @@ function hooks() {
       }
     },
     createContext: () => ({ Provider: "provider" }),
-    useTransition: () => [false, fn => fn()],
+    useTransition: () => [false, (fn) => fn()],
   };
   return {
     react,
@@ -365,27 +365,77 @@ function server(isTalent, member = false, failure = false, fixture) {
 }
 
 test("group access checks active membership and current role status before reads or sends", async () => {
-  for (const status of ["APPLIED", "DECLINED", "REJECTED", "ACCEPTED", "SHORTLISTED", "FINALIZED"]) {
+  for (const status of [
+    "APPLIED",
+    "DECLINED",
+    "REJECTED",
+    "ACCEPTED",
+    "SHORTLISTED",
+    "FINALIZED",
+  ]) {
     const allowed = ["ACCEPTED", "SHORTLISTED", "FINALIZED"].includes(status);
-    const h = server(true, true, false, (url) => ({ status: "7400", response:
-      url.includes("/members/") ? { list: [{ userId: b, roomType: "group", isLeft: false, status: 1 }] } :
-      url.includes("/groupChatRoomDetails/") ? { _id: a, roomId } :
-      url.endsWith("/details") ? { collaboration: { roomId }, owner: { _id: a }, roles: [{ myApplicant: { applicantStatus: status } }] } : []
+    const h = server(true, true, false, (url) => ({
+      status: "7400",
+      response: url.includes("/members/")
+        ? { list: [{ userId: b, roomType: "group", isLeft: false, status: 1 }] }
+        : url.includes("/groupChatRoomDetails/")
+          ? { _id: a, roomId }
+          : url.endsWith("/details")
+            ? {
+                collaboration: { roomId },
+                owner: { _id: a },
+                roles: [{ myApplicant: { applicantStatus: status } }],
+              }
+            : [],
     }));
-    assert.equal((await h.actions.getChatMembersAction(roomId, b)).status, allowed ? "7400" : "403");
+    assert.equal(
+      (await h.actions.getChatMembersAction(roomId, b)).status,
+      allowed ? "7400" : "403",
+    );
     if (!allowed) {
-      assert.equal((await h.actions.getChatMessagesAction({ roomId })).length, 0);
-      assert.equal((await h.actions.getGroupChatSnapshotAction(roomId, b)).status, "403");
-      assert.equal((await h.actions.sendChatMessageAction({ roomId, content: "Denied QA test" }, b)).status, "ERROR");
-      assert.equal(h.calls.some(call => call.method === "POST" || call.url.endsWith("/getMessages")), false);
+      assert.equal(
+        (await h.actions.getChatMessagesAction({ roomId })).length,
+        0,
+      );
+      assert.equal(
+        (await h.actions.getGroupChatSnapshotAction(roomId, b)).status,
+        "403",
+      );
+      assert.equal(
+        (
+          await h.actions.sendChatMessageAction(
+            { roomId, content: "Denied QA test" },
+            b,
+          )
+        ).status,
+        "ERROR",
+      );
+      assert.equal(
+        h.calls.some(
+          (call) => call.method === "POST" || call.url.endsWith("/getMessages"),
+        ),
+        false,
+      );
     } else {
-      assert.equal((await h.actions.getGroupChatSnapshotAction(roomId, b)).status, "7400");
+      assert.equal(
+        (await h.actions.getGroupChatSnapshotAction(roomId, b)).status,
+        "7400",
+      );
     }
   }
   for (const flag of [{ isLeft: true }, { status: 0 }, { status: "0" }]) {
-    const h = server(true, true, false, () => ({ status: "7400", response: { list: [{ userId: b, roomType: "group", ...flag }] } }));
-    assert.equal((await h.actions.getChatMembersAction(roomId, b)).status, "403");
-    assert.equal(h.calls.length, 1);
+    const h = server(true, true, false, () => ({
+      status: "7400",
+      response: { list: [{ userId: b, roomType: "group", ...flag }] },
+    }));
+    assert.equal(
+      (await h.actions.getChatMembersAction(roomId, b)).status,
+      "403",
+    );
+    assert.equal(
+      h.calls.some((call) => call.url.endsWith("/getMessages")),
+      false,
+    );
   }
 });
 test("normal and talent accounts cannot read or mutate a room belonging to a previous account", async () => {
@@ -404,6 +454,54 @@ test("normal and talent accounts cannot read or mutate a room belonging to a pre
       h.calls.every((c) => c.method === "GET" && c.url.includes("/members/")),
     );
   }
+});
+
+test("inactive socket history allows re-entry only for a currently authorized collaboration role", async () => {
+  for (const status of ["ACCEPTED", "REJECTED", "DECLINED", "APPLIED"]) {
+    const h = server(true, true, false, (url) => ({
+      status: "7400",
+      response: url.includes("/members/")
+        ? { list: [{ userId: b, roomType: "group", isLeft: true, status: 0 }] }
+        : url.includes("/groupChatRoomDetails/")
+          ? { _id: a }
+          : url.endsWith("/details")
+            ? {
+                collaboration: { roomId },
+                owner: { _id: a },
+                roles: [{ myApplicant: { applicantStatus: status } }],
+              }
+            : [],
+    }));
+    assert.equal(
+      (await h.actions.getChatMembersAction(roomId, b)).status,
+      status === "ACCEPTED" ? "7400" : "403",
+    );
+  }
+  const h = server(true, true, false, () => ({
+    status: "7400",
+    response: { list: [{ userId: b, roomType: "group", adminBlock: true }] },
+  }));
+  assert.equal((await h.actions.getChatMembersAction(roomId, b)).status, "403");
+});
+
+test("temporary identity lookup failures are retryable, not a permanent group access revocation", async () => {
+  const actions = load("actions/chat.action.tsx", {
+    "@/lib/session": {
+      getAuthHeaders: async () => ({ Authorization: "Bearer B" }),
+    },
+    "./auth.action": {
+      getUserPersonalInfoAction: async () => ({ status: "400" }),
+    },
+    axios: {
+      get: async () => {
+        throw Error("Do not read a room without identity");
+      },
+    },
+  });
+  assert.equal(
+    (await actions.getGroupChatSnapshotAction(roomId, b)).status,
+    "400",
+  );
 });
 test("expected viewer checks stop stale chat operations before any room read or write", async () => {
   const h = server(true, true);
@@ -595,17 +693,34 @@ test("returning to an anonymous signup or password-recovery tab does not redirec
   host.unmount();
 });
 test("focusing an authenticated tab rechecks the cookie identity when cross-tab storage events are unavailable", async () => {
-  const host = hooks(), listeners = new Map(), navigations = [];
-  const window = { sessionStorage: storage(), addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener() {}, location: { assign: path => navigations.push(path) } };
+  const host = hooks(),
+    listeners = new Map(),
+    navigations = [];
+  const window = {
+    sessionStorage: storage(),
+    addEventListener: (name, fn) => listeners.set(name, fn),
+    removeEventListener() {},
+    location: { assign: (path) => navigations.push(path) },
+  };
   const cache = load("lib/utils/auth-user-cache.ts", {}, { window });
   cache.writeCachedAuthUser(cached(a));
-  const Component = load("context/AuthProvider.tsx", {
-    react: host.react,
-    "@/actions/session.action": { getCurrentSessionUserAction: async () => ({ status: "7400", response: { _id: b } }) },
-    sonner: { toast: { error() {}, info() {} } },
-  }, { window }).default;
+  const Component = load(
+    "context/AuthProvider.tsx",
+    {
+      react: host.react,
+      "@/actions/session.action": {
+        getCurrentSessionUserAction: async () => ({
+          status: "7400",
+          response: { _id: b },
+        }),
+      },
+      sonner: { toast: { error() {}, info() {} } },
+    },
+    { window },
+  ).default;
   const render = () => host.render(() => Component({ children: "test" }));
-  render(); render();
+  render();
+  render();
   listeners.get("focus")();
   await flush();
   assert.equal(render().props.value.user.currentUserId, "");
@@ -613,49 +728,551 @@ test("focusing an authenticated tab rechecks the cookie identity when cross-tab 
   host.unmount();
 });
 test("chat sockets use server-verified identity and ignore other rooms and messages after unmount", () => {
-  const host = hooks(), events = new Map(), emitted = []; let disconnected = false;
-  const socket = { on: (name, fn) => events.set(name, fn), emit: (...args) => emitted.push(args), disconnect: () => { disconnected = true; } };
-  const Component = load("components/widgets/chat/ChatRoom.tsx", {
-    react: host.react, "next/link": "link", "next/navigation": { useRouter: () => ({}) },
-    "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
-    "@/context/AuthProvider": { useUserContext: () => ({ user: { currentUserId: b } }) },
-    "@/components/ui/button": { Button: "button" }, "@/components/ui/alert-dialog": {},
-    "@/actions/chat.action": {}, "./ChatHeaderActions": "header", "./ChatComposer": "composer", "./ChatMessageMedia": "media",
-    "socket.io-client": { io: () => socket }, "lucide-react": {}, "date-fns": { format: () => "date" }, sonner: { toast: { error() {}, success() {} } },
-  }, { requestAnimationFrame: fn => fn() }).default;
-  const props = { roomId, initialType: "chat", initialMessages: [], initialMembers: [{ userId: a }, { userId: b, userName: "Recipient" }], initialChatInfo: { type: "CHAT" }, initialGroupChatDetails: null, currentUser: { _id: a, userName: "A" } };
+  const host = hooks(),
+    events = new Map(),
+    emitted = [];
+  let disconnected = false;
+  const socket = {
+    on: (name, fn) => events.set(name, fn),
+    emit: (...args) => emitted.push(args),
+    disconnect: () => {
+      disconnected = true;
+    },
+  };
+  const Component = load(
+    "components/widgets/chat/ChatRoom.tsx",
+    {
+      react: host.react,
+      "next/link": "link",
+      "next/navigation": { useRouter: () => ({}) },
+      "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
+      "@/context/AuthProvider": {
+        useUserContext: () => ({ user: { currentUserId: b } }),
+      },
+      "@/components/ui/button": { Button: "button" },
+      "@/components/ui/alert-dialog": {},
+      "@/actions/chat.action": {},
+      "./ChatHeaderActions": "header",
+      "./ChatComposer": "composer",
+      "./ChatMessageMedia": "media",
+      "socket.io-client": { io: () => socket },
+      "lucide-react": {},
+      "date-fns": { format: () => "date" },
+      sonner: { toast: { error() {}, success() {} } },
+    },
+    { requestAnimationFrame: (fn) => fn() },
+  ).default;
+  const props = {
+    roomId,
+    initialType: "chat",
+    initialMessages: [],
+    initialMembers: [{ userId: a }, { userId: b, userName: "Recipient" }],
+    initialChatInfo: { type: "CHAT" },
+    initialGroupChatDetails: null,
+    currentUser: { _id: a, userName: "A" },
+  };
   const render = () => host.render(() => Component(props));
   render();
   events.get("connect")();
   assert.equal(emitted[0][1].userId, a);
   events.get("newMessage")({ _id: "one", roomId, content: "Current room" });
   assert.ok(JSON.stringify(render()).includes("Current room"));
-  events.get("newMessage")({ _id: "two", roomId: b, content: "Other room private message" });
-  assert.equal(JSON.stringify(render()).includes("Other room private message"), false);
+  events.get("newMessage")({
+    _id: "two",
+    roomId: b,
+    content: "Other room private message",
+  });
+  assert.equal(
+    JSON.stringify(render()).includes("Other room private message"),
+    false,
+  );
   host.unmount();
   assert.equal(disconnected, true);
   events.get("newMessage")({ _id: "late", roomId, content: "Late message" });
   assert.equal(host.lateWrites(), 0);
 });
 
-test("an open group chat uses authorized polling and clears messages after access is revoked", async () => {
+test("a group joins only after authorization and clears messages and disconnects after access is revoked", async () => {
   const host = hooks();
-  let poll, removed = false, sockets = 0, denied = false;
-  const Component = load("components/widgets/chat/ChatRoom.tsx", {
-    react: host.react, "next/link": "link", "next/navigation": { useRouter: () => ({}) },
-    "@/lib/utils": { cn: () => "" }, "@/components/ui/button": { Button: "button" }, "@/components/ui/alert-dialog": {},
-    "@/actions/chat.action": { getGroupChatSnapshotAction: async () => denied ? { status: "403", list: [], messages: [] } : { status: "7400", list: [{ userId: a }], messages: [{ _id: "one", content: "Verified group message" }] } },
-    "./ChatHeaderActions": "header", "./ChatComposer": "composer", "./ChatMessageMedia": "media", "./ChatAccessNotice": "access-notice",
-    "socket.io-client": { io: () => { sockets++; throw Error("Groups must not join unchecked sockets"); } }, "lucide-react": {}, "date-fns": { format: () => "date" }, sonner: { toast: {} },
-  }, { window: { setInterval: fn => { poll = fn; return 1; }, clearInterval: () => { removed = true; }, addEventListener() {}, removeEventListener() {} } }).default;
-  const props = { roomId, initialType: "group", initialMessages: [], initialMembers: [{ userId: a }], initialGroupChatDetails: { _id: b, title: "QA group" }, currentUser: { _id: a } };
+  let poll,
+    removed = false,
+    sockets = 0,
+    denied = false;
+  const Component = load(
+    "components/widgets/chat/ChatRoom.tsx",
+    {
+      react: host.react,
+      "next/link": "link",
+      "next/navigation": { useRouter: () => ({}) },
+      "@/lib/utils": { cn: () => "" },
+      "@/components/ui/button": { Button: "button" },
+      "@/components/ui/alert-dialog": {},
+      "@/actions/chat.action": {
+        getGroupChatSnapshotAction: async () =>
+          denied
+            ? { status: "403", list: [], messages: [] }
+            : {
+                status: "7400",
+                list: [{ userId: a }],
+                messages: [{ _id: "one", content: "Verified group message" }],
+              },
+      },
+      "./ChatHeaderActions": "header",
+      "./ChatComposer": "composer",
+      "./ChatMessageMedia": "media",
+      "./ChatAccessNotice": "access-notice",
+      "socket.io-client": {
+        io: () => {
+          sockets++;
+          return { on() {}, emit() {}, disconnect() {} };
+        },
+      },
+      "lucide-react": {},
+      "date-fns": { format: () => "date" },
+      sonner: { toast: {} },
+    },
+    {
+      window: {
+        setInterval: (fn) => {
+          poll = fn;
+          return 1;
+        },
+        clearInterval: () => {
+          removed = true;
+        },
+        addEventListener() {},
+        removeEventListener() {},
+      },
+    },
+  ).default;
+  const props = {
+    roomId,
+    initialType: "group",
+    initialMessages: [],
+    initialMembers: [{ userId: a }],
+    initialGroupChatDetails: { _id: b, title: "QA group" },
+    currentUser: { _id: a },
+  };
   const render = () => host.render(() => Component(props));
-  render(); await flush();
+  render();
+  await flush();
   assert.ok(JSON.stringify(render()).includes("Verified group message"));
-  assert.equal(sockets, 0);
-  denied = true; await poll();
+  assert.equal(sockets, 1);
+  denied = true;
+  await poll();
   const tree = render();
   assert.equal(tree.type, "access-notice");
   assert.equal(JSON.stringify(tree).includes("Verified group message"), false);
-  host.unmount(); assert.equal(removed, true);
+  host.unmount();
+  assert.equal(removed, true);
+});
+
+test("chat list requests match mobile pagination and omit the backend-rejected pageNo field", async () => {
+  const calls = [];
+  const actions = load("actions/chat.action.tsx", {
+    "@/lib/session": {
+      getAuthHeaders: async () => ({ Authorization: "Bearer B" }),
+    },
+    "./auth.action": {
+      getUserPersonalInfoAction: async () => ({
+        status: "7400",
+        response: { _id: b, isTalent: true },
+      }),
+    },
+    axios: {
+      get: async (url, options) => {
+        calls.push({ url, options });
+        assert.equal("pageNo" in options.params, false);
+        return { data: { status: "7400", response: [{ roomId }] } };
+      },
+    },
+  });
+  assert.equal((await actions.getChatRoomsAction("chat", 2, 10)).length, 1);
+  assert.equal((await actions.getGroupChatRoomsAction(3, 20)).length, 1);
+  assert.deepEqual(
+    calls.map((c) => [c.options.params.pageNumber, c.options.params.pageSize]),
+    [
+      [2, 10],
+      [3, 20],
+    ],
+  );
+});
+
+test("message merging keeps chronological order, reconciles acknowledgements and skips unchanged polls", () => {
+  const { mergeChatMessages } = load("lib/utils/chat-messages.ts");
+  const row = (id, minute, content = id) => ({
+    _id: id,
+    createdAt: `2026-12-03T12:${minute}:00Z`,
+    content,
+  });
+  const first = row("1", "01"),
+    second = row("2", "02"),
+    third = row("3", "03");
+  const result = mergeChatMessages([second], [third, first, second]);
+  assert.deepEqual(
+    Array.from(result, (r) => r._id),
+    ["1", "2", "3"],
+  );
+  assert.equal(mergeChatMessages(result, [third, first, second]), result);
+  assert.equal(
+    mergeChatMessages(result, [
+      { ...second, content: "Server acknowledgement" },
+    ])[1].content,
+    "Server acknowledgement",
+  );
+  assert.equal(
+    mergeChatMessages(result, [{ content: "Malformed event" }]),
+    result,
+  );
+});
+
+test("authoritative group snapshots remove deleted messages without losing older pages or concurrent sends", () => {
+  const { reconcileChatSnapshot, chatMessageIds } = load(
+    "lib/utils/chat-messages.ts",
+  );
+  const row = (id, hour) => ({
+    _id: id,
+    createdAt: `2026-12-03T${hour}:00:00Z`,
+    content: id,
+  });
+  const old = row("old", "08"),
+    deleted = row("deleted", "10"),
+    latest = row("latest", "11"),
+    sent = row("sent-during-request", "12");
+  const known = chatMessageIds([old, deleted, latest]);
+  const full = reconcileChatSnapshot(
+    [old, deleted, latest, sent],
+    [row("recent", "09"), latest],
+    known,
+    2,
+  );
+  assert.deepEqual(
+    Array.from(full, (r) => r._id),
+    ["old", "recent", "latest", "sent-during-request"],
+  );
+  const complete = reconcileChatSnapshot(
+    [old, deleted, latest, sent],
+    [latest],
+    known,
+    100,
+  );
+  assert.deepEqual(
+    Array.from(complete, (r) => r._id),
+    ["latest", "sent-during-request"],
+  );
+  assert.equal(reconcileChatSnapshot(complete, [latest], known, 100), complete);
+  const withDate = reconcileChatSnapshot(
+    [old, deleted, latest],
+    [
+      { _id: "date", type: "date", createdAt: "2026-12-03T00:00:00Z" },
+      row("recent", "09"),
+      latest,
+    ],
+    known,
+    3,
+  );
+  assert.ok(
+    withDate.some((row) => row._id === "old"),
+    "Date separators must not make a full page look incomplete",
+  );
+  assert.equal(
+    withDate.some((row) => row._id === "deleted"),
+    false,
+  );
+  assert.equal(
+    reconcileChatSnapshot([latest], [], chatMessageIds([latest]), 100).length,
+    0,
+  );
+});
+
+function groupRoomHarness(
+  actions = {},
+  transport = { on() {}, emit() {}, disconnect() {} },
+) {
+  const host = hooks();
+  let poll;
+  const Component = load(
+    "components/widgets/chat/ChatRoom.tsx",
+    {
+      react: host.react,
+      "next/link": "link",
+      "next/navigation": { useRouter: () => ({ refresh() {} }) },
+      "@/lib/utils": { cn: (...values) => values.filter(Boolean).join(" ") },
+      "@/components/ui/button": { Button: "button" },
+      "@/components/ui/alert-dialog": {
+        AlertDialog: "confirm",
+        AlertDialogAction: "confirm-action",
+      },
+      "@/actions/chat.action": actions,
+      "./ChatHeaderActions": "header",
+      "./ChatComposer": "composer",
+      "./ChatMessageMedia": "media",
+      "./ChatAccessNotice": "denied",
+      "socket.io-client": {
+        io: () => transport,
+      },
+      "lucide-react": {},
+      "date-fns": { format: () => "date" },
+      sonner: { toast: { error() {}, success() {} } },
+    },
+    {
+      window: {
+        setInterval: (fn) => {
+          poll = fn;
+          return 1;
+        },
+        clearInterval() {},
+        addEventListener() {},
+        removeEventListener() {},
+        setTimeout: (fn) => {
+          timers.set(1, fn);
+          return 1;
+        },
+        clearTimeout: (id) => timers.delete(id),
+      },
+    },
+  ).default;
+  const props = {
+    roomId,
+    initialType: "group",
+    initialMessages: [],
+    initialMembers: [{ userId: a }, { userId: b, userName: "QA Participant" }],
+    initialGroupChatDetails: { _id: b, title: "QA group" },
+    currentUser: { _id: a, userName: "QA Owner" },
+  };
+  const timers = new Map();
+  return {
+    host,
+    props,
+    render: () => host.render(() => Component(props)),
+    poll: () => poll(),
+    timers,
+  };
+}
+
+test("group refresh keeps the reader's position, shows authors and recovers from outages", async () => {
+  let messages = [
+      {
+        _id: "one",
+        userId: b,
+        userName: "QA Participant",
+        content: "First",
+        createdAt: "2026-12-03T12:00:00Z",
+      },
+    ],
+    failed = false;
+  const h = groupRoomHarness({
+    getGroupChatSnapshotAction: async () =>
+      failed
+        ? { status: "400" }
+        : { status: "7400", list: h.props.initialMembers, messages },
+  });
+  const first = h.render();
+  const scroller = all(first, (n) => n.props?.onScroll)[0];
+  const container = { scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };
+  scroller.props.ref.current = container;
+  await flush();
+  let tree = h.render();
+  assert.equal(container.scrollTop, 1000);
+  container.scrollTop = 50;
+  scroller.props.onScroll({ currentTarget: container });
+  messages = [
+    ...messages,
+    {
+      _id: "two",
+      userId: b,
+      content: "Second",
+      createdAt: "2026-12-03T12:01:00Z",
+    },
+  ];
+  await h.poll();
+  tree = h.render();
+  assert.equal(container.scrollTop, 50);
+  assert.ok(JSON.stringify(tree).includes("QA Participant"));
+  assert.ok(JSON.stringify(tree).includes("Second"));
+  failed = true;
+  await h.poll();
+  tree = h.render();
+  assert.ok(JSON.stringify(tree).includes("Reconnecting automatically"));
+  assert.ok(JSON.stringify(tree).includes("First"));
+  failed = false;
+  await h.poll();
+  assert.equal(
+    JSON.stringify(h.render()).includes("Reconnecting automatically"),
+    false,
+  );
+  h.host.unmount();
+});
+
+test("older message loads are locked, preserve scroll position and can retry after failure", async () => {
+  let fail = true,
+    requests = 0,
+    finish;
+  const latest = {
+    _id: "latest",
+    userId: a,
+    content: "Latest",
+    createdAt: "2026-12-03T12:00:00Z",
+  };
+  const h = groupRoomHarness({
+    getGroupChatSnapshotAction: async () => ({
+      status: "7400",
+      list: h.props.initialMembers,
+      messages: [latest],
+    }),
+    getChatMessagesAction: async (params) => {
+      requests++;
+      assert.equal(params.throwOnFailure, true);
+      if (fail) throw Error("Offline");
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    },
+  });
+  h.props.initialMessages = [latest];
+  const first = h.render();
+  const scroller = all(first, (n) => n.props?.onScroll)[0];
+  const container = { scrollTop: 0, scrollHeight: 1000, clientHeight: 200 };
+  scroller.props.ref.current = container;
+  await flush();
+  let tree = h.render();
+  container.scrollTop = 20;
+  scroller.props.onScroll({ currentTarget: container });
+  let button = all(
+    tree,
+    (n) => n.type === "button" && n.props.children === "Load older messages",
+  )[0];
+  button.props.onClick();
+  await flush();
+  tree = h.render();
+  assert.ok(JSON.stringify(tree).includes("Unable to load older messages"));
+  fail = false;
+  button = all(
+    tree,
+    (n) => n.type === "button" && n.props.children === "Load older messages",
+  )[0];
+  button.props.onClick();
+  button.props.onClick();
+  assert.equal(requests, 2);
+  finish([
+    {
+      _id: "older",
+      userId: b,
+      content: "Older",
+      createdAt: "2026-12-03T11:00:00Z",
+    },
+  ]);
+  await flush();
+  container.scrollHeight = 1300;
+  tree = h.render();
+  assert.equal(container.scrollTop, 320);
+  assert.ok(JSON.stringify(tree).includes("Older"));
+  h.host.unmount();
+});
+
+test("confirmed deletion cannot be resurrected by an older in-flight group refresh", async () => {
+  let finish,
+    pending = false;
+  const message = {
+    _id: "delete-me",
+    userId: a,
+    content: "QA delete message",
+    createdAt: "2026-12-03T12:00:00Z",
+  };
+  const h = groupRoomHarness({
+    getGroupChatSnapshotAction: async () =>
+      pending
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : { status: "7400", list: h.props.initialMembers, messages: [message] },
+    deleteChatMessageAction: async () => ({ status: "7400" }),
+  });
+  h.render();
+  await flush();
+  let tree = h.render();
+  pending = true;
+  const request = h.poll();
+  all(
+    tree,
+    (n) => n.props?.["aria-label"] === "Delete message",
+  )[0].props.onClick();
+  tree = h.render();
+  all(tree, (n) => n.type === "confirm-action")[0].props.onClick();
+  await flush();
+  assert.equal(JSON.stringify(h.render()).includes("QA delete message"), false);
+  finish({ status: "7400", list: h.props.initialMembers, messages: [message] });
+  await request;
+  assert.equal(JSON.stringify(h.render()).includes("QA delete message"), false);
+  h.host.unmount();
+});
+
+test("group socket events trigger authorized reads, typing expires, and revoked or late events are ignored", async () => {
+  const events = new Map(),
+    emitted = [];
+  let disconnected = false,
+    denied = false,
+    reads = 0;
+  const transport = {
+    on: (event, fn) => events.set(event, fn),
+    emit: (...args) => emitted.push(args),
+    disconnect: () => {
+      disconnected = true;
+    },
+  };
+  const h = groupRoomHarness(
+    {
+      getGroupChatSnapshotAction: async () => {
+        reads++;
+        return denied
+          ? { status: "403", list: [], messages: [] }
+          : { status: "7400", list: h.props.initialMembers, messages: [] };
+      },
+    },
+    transport,
+  );
+  h.render();
+  assert.equal(events.size, 0, "Do not connect before server authorization");
+  await flush();
+  events.get("connect")();
+  await flush();
+  assert.equal(emitted[0][0], "join");
+  assert.equal(emitted[0][1].userId, a);
+  const before = reads;
+  events.get("newMessage")({
+    roomId,
+    _id: "untrusted",
+    content: "Unchecked socket text",
+  });
+  await flush();
+  assert.ok(reads > before);
+  assert.equal(
+    JSON.stringify(h.render()).includes("Unchecked socket text"),
+    false,
+  );
+  events.get("typing")({ roomId: b, userId: b, isTyping: true });
+  assert.equal(JSON.stringify(h.render()).includes("typing..."), false);
+  events.get("typing")({
+    roomId,
+    userId: "999999999999999999999999",
+    isTyping: true,
+  });
+  assert.equal(JSON.stringify(h.render()).includes("typing..."), false);
+  events.get("typing")({ roomId, userId: b, isTyping: true });
+  assert.ok(JSON.stringify(h.render()).includes("typing..."));
+  h.timers.get(1)();
+  assert.equal(JSON.stringify(h.render()).includes("typing..."), false);
+  denied = true;
+  await h.poll();
+  assert.equal(h.render().type, "denied");
+  assert.equal(disconnected, true);
+  assert.equal(
+    emitted.some(([event]) => event === "leave"),
+    false,
+    "Disconnecting must not leave the collaboration",
+  );
+  h.host.unmount();
+  events.get("typing")({ roomId, userId: b, isTyping: true });
+  events.get("newMessage")({ roomId });
+  assert.equal(h.host.lateWrites(), 0);
 });

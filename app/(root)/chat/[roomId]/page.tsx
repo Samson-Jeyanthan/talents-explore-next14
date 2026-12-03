@@ -30,11 +30,12 @@ export default async function ChatRoomPage({ params, searchParams }: Props) {
 
   if (type === "group") {
     const currentUser = await getCurrentChatUserAction();
+    if (!currentUser) return <ChatAccessNotice />;
     if (currentUser?.isTalent !== true) return <TalentAccessNotice />;
     const members = await getChatMembersAction(params.roomId, currentUser._id);
     if (members.status !== "7400")
       return <ChatAccessNotice denied={members.status === "403"} />;
-    if (!groupMemberAllowed(currentUser, members.list))
+    if (!groupMemberAllowed(currentUser, members.list, true))
       return <ChatAccessNotice denied />;
     const [messages, group] = await Promise.all([
       getChatMessagesAction({
