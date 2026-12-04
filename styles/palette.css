@@ -152,6 +152,12 @@ input.theme-checkbox[type="checkbox"]:indeterminate::after {
   font-weight: 500;
   font-style: normal;
 }
+/* Match shared custom selects without changing stored option values. */
+select,
+select option {
+  text-transform: capitalize;
+}
+
 ::selection {
   background: #c92437;
   color: white;
