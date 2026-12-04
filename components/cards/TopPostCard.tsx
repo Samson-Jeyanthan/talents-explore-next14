@@ -1,7 +1,7 @@
 import { ITopPost } from "@/types/profile.types";
 import { MotionDiv } from "../others/MotionDiv";
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
 import { StarIcon } from "@/public/assets/svgs";
 import { profilePostThumbnail } from "@/lib/utils/profile-feed";
 import SharePostButton from "@/components/buttons/SharePostButton";

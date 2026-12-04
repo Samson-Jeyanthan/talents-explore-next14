@@ -7,6 +7,8 @@ const fs = require("node:fs"),
 (async () => {
   const files = [
     "lib/utils/profile-feed.ts",
+    "lib/utils/post-media.ts",
+    "components/others/PostMediaImage.tsx",
     "lib/utils/feedPagination.ts",
     "components/widgets/profile/ProfilePostFeed.tsx",
     "components/cards/AllPostCard.tsx",

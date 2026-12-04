@@ -2,7 +2,7 @@ import ExpandableDescription from "@/components/others/ExpandableDescription";
 import SharePostButton from "@/components/buttons/SharePostButton";
 import { IPost } from "@/types/post.types";
 import { MotionDiv } from "../others/MotionDiv";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
 import Link from "next/link";
 import { MultiPostIcon, PinIcon, StarIcon } from "@/public/assets/svgs";
 import { GoDotFill } from "react-icons/go";

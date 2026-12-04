@@ -9,7 +9,7 @@ import {
   PrevButton,
   usePrevNextButtons,
 } from "./EmblaCarouselArrowButtons";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
 import VideoCard from "@/components/video/VideoCard";
 import { useEffect, useState } from "react";
 
@@ -89,15 +89,6 @@ const PostFeedCarousel = ({
                     width={500}
                     height={500}
                     alt="post"
-                    onError={(event) => {
-                      const image = event.currentTarget;
-                      if (
-                        !image.src.endsWith(
-                          "/assets/images/default-save-folder.png",
-                        )
-                      )
-                        image.src = "/assets/images/default-save-folder.png";
-                    }}
                     className="block h-auto max-h-[34rem] w-full rounded-xl bg-dark-200 object-contain"
                   />
                 )}

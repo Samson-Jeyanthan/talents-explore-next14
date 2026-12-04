@@ -1,7 +1,7 @@
 "use client";
 
 import { DialogClose, DialogContent, DialogTitle } from "../ui/dialog";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
 import { MinScreenIcon } from "@/public/assets/svgs";
 
 type Props = {

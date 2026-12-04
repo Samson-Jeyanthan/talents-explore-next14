@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { postThumbnailUrl } from "./post-media";
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const text = z.string().trim().optional();
@@ -249,20 +250,12 @@ export function exploreMedia(item: ExploreItem) {
     });
 }
 export function exploreThumbnail(item: ExploreItem) {
-  const shared = item.shareLinkThumbnail;
-  const candidates = [
-    ...exploreMedia(item).map((media) =>
-      media.mediaType === "video"
-        ? media.thumbnailUrl
-        : media.url || media.thumbnailUrl,
-    ),
-    ...[
-      typeof shared === "string" ? shared : shared?.url,
-      shared?.thumbnailUrl,
-      shared?.urlKey,
-    ].map(exploreMediaUrl),
-  ];
-  return candidates.find(Boolean) || "/assets/images/default-save-folder.png";
+  return postThumbnailUrl({
+    media: item.media,
+    shareLinkThumbnail: item.shareLinkThumbnail,
+    website: item.website,
+    type: item.type,
+  });
 }
 export function optionItems(value: unknown, depth = 0): any[] | null {
   if (Array.isArray(value)) return value;

@@ -18,6 +18,7 @@ import { EmblaOptionsType } from "embla-carousel";
 import { getCurrentChatUserAction } from "@/actions/chat.action";
 import { getPostVisibilityState } from "@/lib/utils/profilePrivacy";
 import { redirect } from "next/navigation";
+import { postDisplayMedia } from "@/lib/utils/post-media";
 
 export const revalidate = 1800;
 
@@ -64,19 +65,16 @@ async function Post({ params }: TPostURLProps) {
   }
 
   const isOwnProfile = currentUser?._id === data?.author?._id;
-  const visibility = getPostVisibilityState(
-    data,
-    isOwnProfile,
-  );
+  const visibility = getPostVisibilityState(data, isOwnProfile);
 
-  let loop = false;
-  data?.media?.length / 2 > 1 ? (loop = true) : (loop = false);
+  const media = postDisplayMedia(data);
+  const loop = media.length / 2 > 1;
   const OPTIONS: EmblaOptionsType = { loop };
 
   return (
     <section className="container-wrapper mt-4 min-w-0 flex-col pb-6">
       <section className="relative flex w-full min-w-0 flex-col items-center gap-3">
-        <MoreDetailPostCarousel slides={data?.media} options={OPTIONS} />
+        <MoreDetailPostCarousel slides={media} options={OPTIONS} />
         <div className="relative mt-4 h-auto w-[95%] items-center justify-center lg:w-[90%]">
           <BlurredMedia postData={data} />
           <div className="z-10 flex w-full flex-col gap-6 rounded-[28px] border-2 border-solid border-dark-300 bg-dark-200/50 p-5 backdrop-blur-[80px]">

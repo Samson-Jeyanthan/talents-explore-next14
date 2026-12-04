@@ -1,3 +1,14 @@
+export type SharedLinkThumbnail =
+  | string
+  | {
+      url?: string | null;
+      urlKey?: string | null;
+      thumbnailUrl?: string | null;
+      thumbnailUrlkey?: string | null;
+      thumbnailUrlKey?: string | null;
+    }
+  | null;
+
 export interface IPost {
   _id: string;
   isBestWork: false;
@@ -8,7 +19,7 @@ export interface IPost {
   numberOfRating: number;
   postRating: number;
   website: string | null;
-  shareLinkThumbnail: string | null;
+  shareLinkThumbnail: SharedLinkThumbnail;
   author: {
     _id: string;
     firstName: string;
@@ -145,7 +156,7 @@ export type TPostProps = {
     fiveStar: number;
   };
   website: string | null;
-  shareLinkThumbnail: string | null;
+  shareLinkThumbnail: SharedLinkThumbnail;
 };
 
 export interface IComments {
@@ -233,7 +244,7 @@ export interface ISavedItem {
   publishedAt: string;
   numberOfRating: number;
   postRating: number;
-  shareLinkThumbnail: string | null;
+  shareLinkThumbnail: SharedLinkThumbnail;
 }
 
 export type TPostShareMedia = {

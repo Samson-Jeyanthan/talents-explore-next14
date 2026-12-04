@@ -35,7 +35,9 @@ const forms = load("lib/validations/post.validation.ts");
 const schemas = load("lib/validations/postUpdate.validation.ts", {
   "./post.validation": forms,
 });
-const editing = load("lib/utils/postEditing.ts");
+const editing = load("lib/utils/postEditing.ts", {
+  "./post-media": load("lib/utils/post-media.ts"),
+});
 const viewer = "111111111111111111111111";
 const postId = "222222222222222222222222";
 const asset = {

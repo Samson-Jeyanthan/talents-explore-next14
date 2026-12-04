@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 
@@ -16,10 +17,23 @@ function load(file, mocks = {}, globals = {}) {
     {
       module: testModule,
       exports: testModule.exports,
-      require: (name) => mocks[name] || require(name),
+      require: (name) => {
+        if (name in mocks) return mocks[name];
+        if (name.startsWith("@/") || name.startsWith(".")) {
+          const base = name.startsWith("@/")
+            ? name.slice(2)
+            : path.join(path.dirname(file), name);
+          const target = [base, base + ".ts", base + ".tsx"].find(
+            (p) => fs.existsSync(p) && fs.statSync(p).isFile(),
+          );
+          if (target) return load(target, mocks, globals);
+        }
+        return require(name);
+      },
       Error,
       AbortSignal,
       URLSearchParams,
+      URL,
       ...globals,
     },
   );

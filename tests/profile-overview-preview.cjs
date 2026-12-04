@@ -8,6 +8,8 @@ const fs = require("node:fs"),
   const files = [
     "lib/utils/profile-sections.ts",
     "lib/utils/profile-feed.ts",
+    "lib/utils/post-media.ts",
+    "components/others/PostMediaImage.tsx",
     "lib/utils/profile-education.ts",
     "lib/utils/profile-awards.ts",
     "lib/hooks/useProfileSectionRead.ts",

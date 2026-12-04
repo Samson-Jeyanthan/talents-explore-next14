@@ -1,4 +1,5 @@
 import type { IPost } from "@/types/post.types";
+import { postThumbnailUrl } from "./post-media";
 
 export const PROFILE_POST_PAGE_SIZE = 10;
 export type ProfileFeedKind = "all" | "credit" | "sharelink";
@@ -46,14 +47,5 @@ export function profilePostThumbnail(post: {
   website?: unknown;
   shareLinkThumbnail?: unknown;
 }) {
-  const first = post.media?.[0];
-  const selected =
-    post.website && post.shareLinkThumbnail
-      ? post.shareLinkThumbnail
-      : first?.mediaType === "image"
-        ? first.url
-        : first?.thumbnailUrl;
-  return typeof selected === "string" && /^https?:\/\//i.test(selected)
-    ? selected
-    : "/assets/images/sample-post-img.jpg";
+  return postThumbnailUrl(post, "/assets/images/sample-post-img.jpg");
 }

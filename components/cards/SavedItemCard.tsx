@@ -1,6 +1,7 @@
 import { ISavedItem } from "@/types/post.types";
 import { MotionDiv } from "../others/MotionDiv";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
+import { postThumbnailUrl } from "@/lib/utils/post-media";
 import UserProfileImg from "../others/UserProfileImg";
 import Link from "next/link";
 import { getFormattedDecimal } from "@/lib/utils";
@@ -31,28 +32,13 @@ const SavedItemCard = ({ itemCard, index }: Props) => {
       className="relative z-0 mb-6 max-h-[400px] min-h-[180px] max-w-full break-inside-avoid rounded-[20px] p-0 sm:max-w-[300px]"
     >
       <Link href={`/post/${itemCard._id}`}>
-        {itemCard.media?.[0]?.mediaType === "image" &&
-        itemCard.media[0]?.url ? (
-          <Image
-            src={itemCard.media[0]?.url || ""}
-            width={1024}
-            height={1024}
-            className="max-h-[400px] min-h-[180px] w-full rounded-[20px] object-cover"
-            alt={itemCard.about?.title || "Saved post"}
-          />
-        ) : (
-          <Image
-            src={
-              itemCard.media?.[0]?.thumbnailUrl ||
-              itemCard.shareLinkThumbnail ||
-              "/assets/images/default-save-folder.png"
-            }
-            width={1024}
-            height={1024}
-            className="max-h-[400px] min-h-[180px] w-full rounded-[20px] object-cover"
-            alt={itemCard.about?.title || "Saved post"}
-          />
-        )}
+        <Image
+          src={postThumbnailUrl(itemCard)}
+          width={1024}
+          height={1024}
+          className="max-h-[400px] min-h-[180px] w-full rounded-[20px] object-cover"
+          alt={itemCard.about?.title || "Saved post"}
+        />
       </Link>
 
       <div className="flex-between absolute bottom-0 z-20 h-12 w-full gap-2 rounded-b-[20px] bg-dark-200/40 px-2 text-light-700 backdrop-blur-[80px]">

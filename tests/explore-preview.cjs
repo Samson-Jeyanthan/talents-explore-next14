@@ -7,6 +7,8 @@ const tailwind = require("tailwindcss");
 const files = [
   "components/inputs/SearchLookupSelect.tsx",
   "lib/utils/explore.ts",
+  "lib/utils/post-media.ts",
+  "components/others/PostMediaImage.tsx",
   "lib/utils/ratings.ts",
   "lib/utils/feedPagination.ts",
   "lib/hooks/useRating.ts",

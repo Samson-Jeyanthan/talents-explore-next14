@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { createPostShareValidation } from "@/lib/validations/post.validation";
+import { sharedLinkThumbnailUrl } from "./post-media";
 
 export type EditablePost = Record<string, any> & { _id: string };
 
@@ -26,6 +27,7 @@ export function getPostEditValues(
 ): z.infer<typeof createPostShareValidation> {
   const about = post.about || {};
   const thumb = post.shareLinkThumbnail;
+  const thumbnailUrl = sharedLinkThumbnailUrl(thumb);
   return {
     media: (Array.isArray(post.media)
       ? post.media
@@ -79,9 +81,9 @@ export function getPostEditValues(
         : post.website?.searchUrl || post.website?.url || "",
     shareLinkThumbnail:
       typeof thumb === "string"
-        ? thumb
-        : thumb
-          ? { url: thumb.url, urlKey: thumb.urlKey ?? thumb.key }
+        ? thumbnailUrl || null
+        : thumbnailUrl
+          ? { url: thumbnailUrl, urlKey: thumb.urlKey ?? thumb.key }
           : null,
   };
 }

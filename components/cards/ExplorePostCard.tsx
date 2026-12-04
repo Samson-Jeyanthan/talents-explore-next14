@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
 import UserProfileImg from "../others/UserProfileImg";
 import { exploreThumbnail, type ExploreItem } from "@/lib/utils/explore";
 import { displayRating } from "@/lib/utils/ratings";
@@ -50,11 +50,6 @@ export default function ExplorePostCard({
           width={512}
           height={512}
           className="size-full object-cover"
-          onError={(event) => {
-            const image = event.currentTarget;
-            if (!image.src.endsWith("/assets/images/default-save-folder.png"))
-              image.src = "/assets/images/default-save-folder.png";
-          }}
         />
         <span className="absolute left-2 top-2 rounded-full bg-dark-250/90 px-2 py-1 text-xs text-light-900">
           {shared

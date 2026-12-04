@@ -2,7 +2,8 @@
 
 import { useUtils } from "@/context/UtilsProvider";
 import { TPostProps } from "@/types/post.types";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
+import { postDisplayMedia } from "@/lib/utils/post-media";
 
 type Props = {
   postData: TPostProps;
@@ -10,7 +11,9 @@ type Props = {
 
 const BlurredMedia = ({ postData }: Props) => {
   const { mdSelectedMediaIndex } = useUtils();
-  const mediaUrl = postData?.media?.[mdSelectedMediaIndex]?.url;
+  const media = postDisplayMedia(postData)[mdSelectedMediaIndex];
+  const mediaUrl =
+    media?.mediaType === "video" ? media.thumbnailUrl : media?.url;
 
   if (!mediaUrl) {
     return null;

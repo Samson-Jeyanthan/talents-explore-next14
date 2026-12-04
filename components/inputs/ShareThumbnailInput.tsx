@@ -1,22 +1,22 @@
 "use client";
 
 import { Pencil, Upload, X } from "lucide-react";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
+import { sharedLinkThumbnailUrl } from "@/lib/utils/post-media";
 import React, { ChangeEvent, useEffect, useRef, useState } from "react";
 
 const ShareThumbnailInput = ({ fieldChange, values }: any) => {
   const photoRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
-  const [preview, setPreview] = useState(
-    typeof values === "string" ? values : values?.url || "",
-  );
+  const [preview, setPreview] = useState(sharedLinkThumbnailUrl(values) || "");
   useEffect(() => {
+    setError("");
     if (values instanceof File) {
       const url = URL.createObjectURL(values);
       setPreview(url);
       return () => URL.revokeObjectURL(url);
     }
-    setPreview(typeof values === "string" ? values : values?.url || "");
+    setPreview(sharedLinkThumbnailUrl(values) || "");
   }, [values]);
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -51,8 +51,8 @@ const ShareThumbnailInput = ({ fieldChange, values }: any) => {
       />
 
       {preview ? (
-        <div className="flex-center relative !size-40 min-w-40 rounded-lg">
-          <div className="absolute bottom-1 right-1 flex gap-1">
+        <div className="flex-center relative !size-40 min-w-40 rounded-lg bg-dark-300">
+          <div className="absolute bottom-1 right-1 z-10 flex gap-1">
             <button
               type="button"
               aria-label="Replace thumbnail"
@@ -72,10 +72,15 @@ const ShareThumbnailInput = ({ fieldChange, values }: any) => {
           </div>
           <Image
             src={preview}
-            width={100}
-            height={100}
-            alt="img"
-            className="size-full rounded-lg object-cover"
+            width={320}
+            height={320}
+            alt="Shared-link thumbnail preview"
+            className="size-full rounded-lg object-contain"
+            onError={() =>
+              setError(
+                "Thumbnail could not be loaded. Please choose another image.",
+              )
+            }
           />
         </div>
       ) : (

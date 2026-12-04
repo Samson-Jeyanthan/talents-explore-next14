@@ -10,7 +10,7 @@ import {
   usePrevNextButtons,
 } from "./EmblaCarouselArrowButtons";
 import { useDotButton } from "./EmblaCarouselDotButton";
-import Image from "next/image";
+import Image from "@/components/others/PostMediaImage";
 import { useUtils } from "@/context/UtilsProvider";
 import { FullScreenIcon } from "@/public/assets/svgs";
 import { Dialog } from "@/components/ui/dialog";
@@ -26,7 +26,10 @@ const MoreDetailPostCarousel = ({ slides, options }: Props) => {
   const [isFullScreen, setIsFullScreen] = useState(false);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
   const { setmdSelectedMediaIndex } = useUtils();
-  const [emblaRef, emblaApi] = useEmblaCarousel({ align: "center", ...options });
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    align: "center",
+    ...options,
+  });
   const { selectedIndex } = useDotButton(emblaApi);
   useEffect(() => {
     videoRefs.current.forEach((video, index) => {
@@ -85,14 +88,16 @@ const MoreDetailPostCarousel = ({ slides, options }: Props) => {
 
   return (
     <>
-      <div className="mdp-embla" role="region" aria-label="Post media" aria-roledescription="carousel">
+      <div
+        className="mdp-embla"
+        role="region"
+        aria-label="Post media"
+        aria-roledescription="carousel"
+      >
         <div className="mdp-embla__viewport" ref={emblaRef}>
           <div className="mdp-embla__container">
             {safeSlides.map((media, index) => (
-              <div
-                className="mdp-embla__slide"
-                key={index}
-              >
+              <div className="mdp-embla__slide" key={index}>
                 <div className="mdp-embla__media-frame">
                   {media.mediaType === "video" ? (
                     <video

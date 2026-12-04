@@ -19,6 +19,7 @@ import { usePathname } from "next/navigation";
 import { postViewerRating, ratingCount } from "@/lib/utils/ratings";
 import { postHashtags } from "@/lib/utils/post-hashtags";
 import ExplorePostCard from "./ExplorePostCard";
+import { postDisplayMedia } from "@/lib/utils/post-media";
 
 interface Props {
   postFeedCard: IPost;
@@ -43,6 +44,7 @@ const PostCard = ({
   const userProfile = `/profile/${postFeedCard.author.userName}/${postFeedCard.author._id}`;
   const { user } = useUserContext();
   const hashtags = postHashtags(postFeedCard.about.keywords);
+  const media = postDisplayMedia(postFeedCard);
   const visibility = getPostVisibilityState(
     postFeedCard,
     user.currentUserId === postFeedCard.author._id,
@@ -155,8 +157,8 @@ const PostCard = ({
       </Link>
 
       <PostFeedCarousel
-        slides={postFeedCard.media}
-        length={postFeedCard.media.length}
+        slides={media}
+        length={media.length}
         unoptimized={unoptimizedMedia}
       />
       {typeof postFeedCard.website === "string" &&
