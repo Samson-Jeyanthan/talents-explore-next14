@@ -90,10 +90,12 @@ const ParentCreatePostShareForm = ({
   const [page, setPage] = useState(0);
   const [processingMedia, setProcessingMedia] = useState(false);
   const [creditDraft, setCreditDraft] = useState<CreditDraft>({
-    creditTitle: "", peopleTag: [],
+    creditTitle: "",
+    peopleTag: [],
   });
   const [toolDraft, setToolDraft] = useState<ToolDraft>({
-    toolName: "", level: "",
+    toolName: "",
+    level: "",
   });
   const [showDraftError, setShowDraftError] = useState(false);
   const unfinished = [
@@ -139,12 +141,7 @@ const ParentCreatePostShareForm = ({
   }
   const [stateOptions, setStateOptions] = useState<
     { _id: string; name: string }[]
-  >(
-    withSavedOption(
-      townOptions(initialOptions?.states),
-      savedValues?.state,
-    ),
-  );
+  >(withSavedOption(townOptions(initialOptions?.states), savedValues?.state));
   const [subCategoryOptions, setSubCategoryOptions] = useState<
     { _id: string; name: string }[]
   >(
@@ -290,6 +287,7 @@ const ParentCreatePostShareForm = ({
         "Please complete the required fields on page 1 before submitting.",
       );
     } else {
+      setPage(1);
       toast.error("Please check the form for validation errors.");
     }
   };
@@ -297,7 +295,8 @@ const ParentCreatePostShareForm = ({
   async function onSubmit(values: z.infer<typeof createPostShareValidation>) {
     if (!checkDrafts()) return;
     if (values.credit.length && values.isCreditWork !== "true") {
-      const message = "Choose Credit Work to include your added credits, or remove those credits before selecting Full Ownership.";
+      const message =
+        "Choose Credit Work to include your added credits, or remove those credits before selecting Full Ownership.";
       setPage(1);
       form.setError("isCreditWork", { type: "manual", message });
       toast.error(message);
@@ -578,7 +577,10 @@ const ParentCreatePostShareForm = ({
 
             <footer className="mt-5 flex w-full flex-col gap-5">
               {showDraftError && draftMessage && (
-                <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                <p
+                  role="alert"
+                  className="text-sm text-red-700 dark:text-red-300"
+                >
                   {draftMessage}
                 </p>
               )}

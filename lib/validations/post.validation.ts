@@ -30,7 +30,79 @@ const optionalSkillLevelField = z.preprocess(
   z.enum(["beginner", "intermediate", "advanced"]).nullable(),
 );
 
-export const createPostShareValidation = z.object({
+const taggedPersonValidation = z.object({
+  _id: z.string().trim().min(1),
+  firstName: z.string(),
+  lastName: z.string(),
+  profileImage: z
+    .string()
+    .nullish()
+    .transform((value) => value ?? ""),
+});
+
+const taggedPeopleValidation = z
+  .array(taggedPersonValidation)
+  .transform((people) =>
+    people.filter(
+      (person, index) =>
+        people.findIndex((item) => item._id === person._id) === index,
+    ),
+  );
+
+export function productionDateCutoff(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function validProductionDate(value: string): boolean {
+  if (!value) return true;
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) return false;
+  const calendar = /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value)
+    ? value.slice(0, 10)
+    : "";
+  if (
+    calendar &&
+    new Date(`${calendar}T12:00:00Z`).toISOString().slice(0, 10) !== calendar
+  )
+    return false;
+  return (calendar || productionDateCutoff(parsed)) <= productionDateCutoff();
+}
+
+export const productionDateValidation = z.string().refine(validProductionDate, {
+  message: "Choose a valid production date on or before today.",
+});
+
+export function validatePostCredits(
+  data: {
+    isCreditWork: string | boolean;
+    credit: { creditTitle: string; peopleTag: unknown[] }[];
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (data.isCreditWork !== true && data.isCreditWork !== "true") return;
+  if (!data.credit.length)
+    ctx.addIssue({
+      code: "custom",
+      path: ["credit"],
+      message: "Add at least one credit with a title and tagged people.",
+    });
+  data.credit.forEach((credit, index) => {
+    if (!credit.creditTitle.trim())
+      ctx.addIssue({
+        code: "custom",
+        path: ["credit", index, "creditTitle"],
+        message: "Credit title is required field",
+      });
+    if (!credit.peopleTag.length)
+      ctx.addIssue({
+        code: "custom",
+        path: ["credit", index, "peopleTag"],
+        message: "Tag people is required field",
+      });
+  });
+}
+
+const postShareFields = z.object({
   media: z.array(
     z.object({
       mediaType: z.enum(["image", "video"]),
@@ -41,11 +113,8 @@ export const createPostShareValidation = z.object({
       thumbnailPreview: z.string().optional(),
     }),
   ),
-  title: z.string().min(5, { message: "Title is required" }).max(130),
-  description: z
-    .string()
-    .min(50, { message: "Description is required" })
-    .max(5000),
+  title: z.string().trim().min(1, { message: "Title is required" }).max(130),
+  description: z.string().max(5000),
   ownRating: z.number(),
   mainCategory: z.string().min(1, { message: "Main Category is required" }),
   subCategory: z.string().min(1, { message: "Sub Category is required" }),
@@ -55,36 +124,22 @@ export const createPostShareValidation = z.object({
     .string()
     .min(1, { message: "Primary Language is required" }),
   secondaryLanguage: z.string(),
-  country: z.string(),
-  state: z.string(),
-  peopleTag: z.array(
-    z.object({
-      _id: z.string(),
-      firstName: z.string(),
-      lastName: z.string(),
-      profileImage: z.string(),
-    }),
-  ),
+  country: z.string().trim().min(1, "Country is required"),
+  state: z.string().trim().min(1, "Town is required"),
+  peopleTag: taggedPeopleValidation,
   keywords: z.string(),
   isCreditWork: z.string(),
   productionName: z.string().optional(),
-  productionDate: z.string().optional(),
+  productionDate: productionDateValidation.optional(),
   credit: z.array(
     z.object({
       creditTitle: z.string(),
-      peopleTag: z.array(
-        z.object({
-          _id: z.string(),
-          firstName: z.string(),
-          lastName: z.string(),
-          profileImage: z.string(),
-        }),
-      ),
+      peopleTag: taggedPeopleValidation,
     }),
   ),
   toolsUsed: z.array(
     z.object({
-      toolName: z.string(),
+      toolName: z.string().trim().min(1, "Enter a tool name."),
       level: z.enum(["", "beginner", "intermediate", "advanced"]),
     }),
   ),
@@ -101,8 +156,7 @@ export const createPostShareValidation = z.object({
     .nullish(),
 });
 
-// Existing mobile posts can have a short title or an empty description.
-export const editPostShareValidation = createPostShareValidation.extend({
-  title: z.string().trim().min(1, "Title is required").max(130),
-  description: z.string().max(5000),
-});
+export const createPostShareValidation =
+  postShareFields.superRefine(validatePostCredits);
+export const editPostShareValidation =
+  postShareFields.superRefine(validatePostCredits);

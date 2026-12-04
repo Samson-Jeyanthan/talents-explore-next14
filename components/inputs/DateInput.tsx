@@ -21,6 +21,7 @@ type Props = {
   isoDate?: string;
   fieldChange: (value: string) => void;
   minimumAge?: number;
+  maximumDate?: string;
 };
 
 const DateInput = ({
@@ -29,6 +30,7 @@ const DateInput = ({
   fieldChange,
   isoDate,
   minimumAge,
+  maximumDate,
 }: Props) => {
   const { year, month, day } = formatISOStringDate(isoDate);
 
@@ -43,7 +45,12 @@ const DateInput = ({
     monthValue: Number(dates.selectedMonth),
   });
   const cutoff =
-    minimumAge === undefined ? "" : profileBirthDateCutoff(minimumAge);
+    [
+      maximumDate,
+      minimumAge === undefined ? "" : profileBirthDateCutoff(minimumAge),
+    ]
+      .filter((value): value is string => Boolean(value))
+      .sort()[0] || "";
   const latest = formatISOStringDate(cutoff);
   const selectableYears = cutoff
     ? years.filter((option) => Number(option.id) <= Number(latest.year))

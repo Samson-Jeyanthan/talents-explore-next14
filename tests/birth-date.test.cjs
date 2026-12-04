@@ -317,6 +317,33 @@ test("opening or externally resetting the picker never rewrites the saved birthd
   control.reset("");
   assert.deepEqual(control.values(), ["", "", ""]);
 });
+
+test("production-date maximum disables future choices and clamps year/month changes without changing DOB rules", () => {
+  const control = picker("2025-12-31", { maximumDate: "2026-06-15" });
+  control.select(0, "2026");
+  assert.deepEqual(control.values(), ["2026", "", ""]);
+  assert.ok(
+    control
+      .options(1)
+      .filter((option) => Number(option.value) > 6)
+      .every((option) => option.disabled),
+  );
+  control.select(1, "07");
+  assert.equal(control.values()[1], "");
+  control.select(1, "06");
+  assert.ok(
+    control
+      .options(2)
+      .filter((option) => Number(option.value) > 15)
+      .every((option) => option.disabled),
+  );
+  control.select(2, "16");
+  assert.equal(control.values()[2], "");
+  control.select(2, "15");
+  assert.equal(control.emitted.at(-1), "2026-06-15T00:00:00.000Z");
+  control.select(0, "2027");
+  assert.equal(control.values()[0], "2026");
+});
 test("January 31 to February clears only the day and submitted DOB until a valid day is chosen", () => {
   const control = picker("2001-01-31");
   control.select(1, "02");

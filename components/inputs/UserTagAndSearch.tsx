@@ -39,10 +39,12 @@ export default function UserTagAndSearch({
   }, [values]);
   useEffect(() => {
     setActive(-1);
-  }, [query, result.items]);
-  const items = result.items.filter((item) =>
-    !isTag || (item.canMention !== false &&
-      (isCreditTag || !tagged.some((tag) => tag._id === item._id))),
+  }, [query]);
+  const items = result.items.filter(
+    (item) =>
+      !isTag ||
+      (item.canMention !== false &&
+        !tagged.some((tag) => tag._id === item._id)),
   );
   const show = focused && !!query.trim();
   function select(item: PeopleResult) {
@@ -170,11 +172,14 @@ export default function UserTagAndSearch({
               </button>
             </div>
           )}
-          {!result.loading && !result.error && !items.length && (
-            <p role="status" className="p-3 text-xs text-light-500">
-              No users found.
-            </p>
-          )}
+          {!result.loading &&
+            !result.error &&
+            !items.length &&
+            !result.hasMore && (
+              <p role="status" className="p-3 text-xs text-light-500">
+                No users found.
+              </p>
+            )}
           <div id={listId} role="listbox" aria-label="Matching users">
             {items.map((item, index) => {
               const content = (
@@ -221,6 +226,19 @@ export default function UserTagAndSearch({
               );
             })}
           </div>
+          {result.hasMore && !result.error && (
+            <button
+              type="button"
+              disabled={result.loadingMore}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={result.loadMore}
+              className="mt-1 min-h-10 w-full rounded-lg bg-dark-300 px-3 text-sm font-medium text-primary-500 disabled:opacity-60"
+            >
+              {result.loadingMore
+                ? "Loading more people..."
+                : "Load more people"}
+            </button>
+          )}
         </div>
       )}
     </div>

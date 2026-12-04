@@ -1164,7 +1164,7 @@ test("people search debounces input and ignores responses for old terms", async 
   await flush();
   assert.equal(h.render().items[0]._id, viewer);
   assert.equal(h.render().items[0].firstName, "New");
-  assert.equal(h.calls[1][3], 5);
+  assert.equal(h.calls[1][3], 20);
 });
 test("clearing or unmounting people search rejects late results and failures can be retried", async () => {
   const h = people();
@@ -1239,4 +1239,70 @@ test("removing a person tag returns an array and external form resets synchroniz
       (node) => node.props?.["aria-label"] === "Remove tag for New",
     ),
   );
+});
+
+test("people picker loads beyond twenty, locks duplicate requests and retries the failed page without losing selections", async () => {
+  const h = people();
+  h.run();
+  const page = Array.from({ length: 20 }, (_, i) => ({
+    _id: (i + 1).toString(16).padStart(24, "0"),
+    userName: `QA${i}`,
+  }));
+  h.replies[0]({ status: "7400", response: page });
+  await flush();
+  assert.equal(h.render().hasMore, true);
+  assert.equal(h.render().items.length, 20);
+  h.render().loadMore();
+  h.render().loadMore();
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.calls[1][2], 2);
+  h.replies[1]({ status: 500, message: "Offline on page two" });
+  await flush();
+  assert.equal(h.render().items.length, 20);
+  assert.equal(h.render().error, "Offline on page two");
+  h.render().retry();
+  assert.equal(h.calls[2][2], 2);
+  h.replies[2]({
+    status: "7400",
+    response: [
+      page[0],
+      { _id: viewer, userName: "QA next page", profileImage: null },
+    ],
+  });
+  await flush();
+  assert.equal(h.render().items.length, 21);
+  assert.equal(h.render().items.at(-1)._id, viewer);
+  assert.equal(h.render().hasMore, false);
+  assert.equal(h.render().error, "");
+  h.unmount();
+});
+
+test("late page-two people results cannot enter a new query or account and repeated API pages stop pagination", async () => {
+  const h = people();
+  h.run();
+  const page = Array.from({ length: 20 }, (_, i) => ({
+    _id: (i + 1).toString(16).padStart(24, "0"),
+    userName: `QA${i}`,
+  }));
+  h.replies[0]({ status: "7400", response: page });
+  await flush();
+  h.render().loadMore();
+  h.props.query = "different";
+  h.props.viewer = id;
+  h.render();
+  h.run();
+  h.replies[1]({
+    status: "7400",
+    response: [{ _id: viewer, userName: "Old query page two" }],
+  });
+  await flush();
+  assert.equal(h.render().items.length, 0);
+  h.replies[2]({ status: "7400", response: page });
+  await flush();
+  h.render().loadMore();
+  h.replies[3]({ status: "7400", response: page });
+  await flush();
+  assert.equal(h.render().items.length, 20);
+  assert.equal(h.render().hasMore, false);
+  h.unmount();
 });

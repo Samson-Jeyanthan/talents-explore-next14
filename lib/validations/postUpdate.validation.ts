@@ -2,6 +2,8 @@ import { z } from "zod";
 import {
   savedPostMediaValidation,
   savedThumbnailValidation,
+  productionDateValidation,
+  validatePostCredits,
 } from "./post.validation";
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
@@ -27,11 +29,11 @@ export const postUpdateValidation = z
       secondaryLanguage: optionalId,
       ownRating: z.number().min(0).max(5),
       keywords: z.string(),
-      country: z.string(),
-      state: z.string(),
+      country: z.string().trim().min(1, "Country is required"),
+      state: z.string().trim().min(1, "Town is required"),
       peopleTag: z.array(id),
       productionName: z.string().nullable().optional(),
-      productionDate: z.string().nullable().optional(),
+      productionDate: productionDateValidation.nullable().optional(),
     }),
     isCreditWork: z.boolean(),
     credit: z.array(
@@ -39,12 +41,13 @@ export const postUpdateValidation = z
     ),
     toolsUsed: z.array(
       z.object({
-        toolName: z.string(),
+        toolName: z.string().trim().min(1, "Enter a tool name."),
         level: level.or(z.literal("")).nullable(),
       }),
     ),
   })
   .superRefine((data, ctx) => {
+    validatePostCredits(data, ctx);
     if (data.type === "POST" && data.media.length === 0)
       ctx.addIssue({
         code: "custom",

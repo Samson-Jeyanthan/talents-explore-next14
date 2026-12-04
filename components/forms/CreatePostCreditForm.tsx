@@ -13,6 +13,7 @@ import { ToolTip } from "../others";
 import type { Dispatch, SetStateAction } from "react";
 import type { CreditDraft } from "../inputs/CreditTagInput";
 import type { ToolDraft } from "../inputs/UsedToolsInput";
+import { productionDateCutoff } from "@/lib/validations/post.validation";
 
 const CreatePostCreditForm = ({
   form,
@@ -54,6 +55,7 @@ const CreatePostCreditForm = ({
             values={form.getValues("credit")}
             draft={creditDraft}
             onDraftChange={onCreditDraftChange}
+            errors={form.formState?.errors?.credit}
           />
         )}
       />
@@ -78,6 +80,7 @@ const CreatePostCreditForm = ({
                 formLabel="Production Date"
                 fieldChange={field.onChange}
                 isoDate={form.getValues("productionDate")}
+                maximumDate={productionDateCutoff()}
               />
               <FormMessage className="shad-auth_form_message -mt-4" />
             </>
@@ -94,6 +97,7 @@ const CreatePostCreditForm = ({
             values={form.getValues("toolsUsed")}
             draft={toolDraft}
             onDraftChange={onToolDraftChange}
+            errors={form.formState?.errors?.toolsUsed}
           />
         )}
       />
