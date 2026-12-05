@@ -1,6 +1,5 @@
-import LinkedText from "@/components/others/LinkedText";
-import React from "react";
 import { EmptyDetails } from "@/components/others";
+import { socialLinkUrlValidation } from "@/lib/utils/social-link";
 import {
   EnvelopeIcon,
   PhoneBookIcon,
@@ -83,28 +82,36 @@ const Contact = ({
             />
           )}
 
-          {visibleSocialLinks.map((mediaLink: any, index: number) => {
-            const { Icon, label } = socialIcons[socialLinkType(mediaLink)] || {
-              Icon: SocialMediaIcon,
-              label: "Social media",
-            };
-            return (
-              <React.Fragment key={index}>
-                <div className="bio-element-wrap items-start">
-                  <span
-                    className="bio-details-icon text-primary-500"
-                    role="img"
-                    aria-label={label}
-                  >
-                    <Icon width="18px" height="18px" fill="currentColor" />
-                  </span>
-                  <p className="line-clamp-2 w-full max-w-[70%] pt-2 text-left">
-                    <LinkedText text={mediaLink.url} />
-                  </p>
-                </div>
-              </React.Fragment>
-            );
-          })}
+          <div className="flex flex-wrap gap-3">
+            {visibleSocialLinks.map((mediaLink: any, index: number) => {
+              const url = socialLinkUrlValidation.safeParse(mediaLink.url);
+              if (!url.success || !url.data) return null;
+              const { Icon, label } = socialIcons[
+                socialLinkType(mediaLink)
+              ] || {
+                Icon: SocialMediaIcon,
+                label: "Social media",
+              };
+              return (
+                <a
+                  key={index}
+                  href={url.data}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open ${label} profile`}
+                  title={label}
+                  className="inline-flex size-11 items-center justify-center rounded-xl border border-dark-400 bg-dark-250 text-primary-500 transition hover:border-primary-500 hover:bg-dark-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <Icon
+                    width="20px"
+                    height="20px"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  />
+                </a>
+              );
+            })}
+          </div>
         </>
       )}
     </section>

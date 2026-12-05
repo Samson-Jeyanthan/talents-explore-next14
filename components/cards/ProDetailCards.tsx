@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  certificateName,
   certificateUrl,
   type ProfileAward,
 } from "@/lib/utils/profile-awards";
@@ -141,8 +140,7 @@ export const AwardCard = ({ data, index, length, dataArray }: AProp) => {
           className="mt-2 block break-words text-sm text-primary-500 underline"
           aria-label={`Open certificate for ${data.name}`}
         >
-          Open certificate{" "}
-          <span className="text-xs">({certificateName(data)})</span>
+          View certificate
         </a>
       ) : (
         <p className="text-xs text-light-600">No certificate attached.</p>

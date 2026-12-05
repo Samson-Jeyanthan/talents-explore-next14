@@ -264,6 +264,7 @@ test("failed or malformed privacy reads cannot render invented editable settings
 
 test("gender and contact render only allowed fields while owners retain their details", () => {
   const mocks = {
+    "@/lib/utils/social-link": load("lib/utils/social-link.ts", { zod: require("zod") }),
     "react/jsx-runtime": { jsx, jsxs: jsx }, "@/lib/utils/profilePrivacy": policy,
     "@/lib/utils/profile-gender": load("lib/utils/profile-gender.ts", { zod: require("zod") }),
     "@/lib/utils": { getFormattedDate: value => value },
