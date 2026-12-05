@@ -97,7 +97,10 @@ function AccountChatDashboard({
     requests.current.add(controller);
     setIsPending(true);
     setLoadError("");
+    let refreshing = false;
     const refresh = async () => {
+      if (refreshing || controller.signal.aborted) return;
+      refreshing = true;
       try {
         const [latestChats, latestRequests, latestGroups] = await Promise.all([
           fetchRooms("chat", 1, controller.signal),
@@ -143,13 +146,18 @@ function AccountChatDashboard({
           setGroupRooms([]);
         } else setLoadError("Unable to load conversations. Please try again.");
       } finally {
+        refreshing = false;
         requests.current.delete(controller);
         if (!controller.signal.aborted && active.current) setIsPending(false);
       }
     };
     refresh();
+    window.addEventListener?.("focus", refresh);
+    window.addEventListener?.("pageshow", refresh);
     const pending = requests.current;
     return () => {
+      window.removeEventListener?.("focus", refresh);
+      window.removeEventListener?.("pageshow", refresh);
       active.current = false;
       pending.forEach((request) => request.abort());
       pending.clear();

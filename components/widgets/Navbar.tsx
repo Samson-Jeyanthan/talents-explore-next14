@@ -17,7 +17,11 @@ const Navbar = async ({ userId }: { userId: string }) => {
       <UserTagAndSearch isTag={false} />
       <ul className="flex-center shrink-0 gap-1 sm:gap-2">
         <Theme />
-        <ChatNavButton unreadCount={chatUnreadCount.oneToOne} />
+        <ChatNavButton
+          key={userId}
+          accountId={userId}
+          unreadCount={chatUnreadCount.oneToOne}
+        />
         <NotificationSheet data={notificationRes} />
         <CurrentUserAvatar />
       </ul>

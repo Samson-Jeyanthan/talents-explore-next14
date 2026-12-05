@@ -182,36 +182,49 @@ export async function getCurrentChatUserAction(): Promise<CurrentChatUser | null
 }
 
 export async function getChatUnreadCountAction(): Promise<ChatUnreadCount> {
+  const snapshot = await getChatUnreadSnapshotAction();
+  return snapshot.counts || { oneToOne: 0, group: 0, request: 0 };
+}
+
+export async function getChatUnreadSnapshotAction(expectedViewerId?: string) {
+  let viewerId: string | null = null;
   try {
     const { token, user } = await getCurrentUserResponse();
-
-    if (!token || !user?._id) {
-      return { oneToOne: 0, group: 0, request: 0 };
-    }
+    viewerId = user?._id || null;
+    if (
+      !token ||
+      !viewerId ||
+      (expectedViewerId && viewerId !== expectedViewerId)
+    )
+      return { viewerId, counts: null };
 
     const response = await axios.get(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/chat/unreadTabCount/${user._id}`,
       {
         headers: getAuthHeaders(token),
+        timeout: 15000,
       },
     );
 
     if (response.data?.status === SUCCESS_STATUS) {
       return {
-        oneToOne: Number(response.data?.response?.oneToOne || 0),
-        group:
-          user.isTalent === true
-            ? Number(response.data?.response?.group || 0)
-            : 0,
-        request: Number(response.data?.response?.request || 0),
+        viewerId,
+        counts: {
+          oneToOne: Number(response.data?.response?.oneToOne || 0),
+          group:
+            user.isTalent === true
+              ? Number(response.data?.response?.group || 0)
+              : 0,
+          request: Number(response.data?.response?.request || 0),
+        },
       };
     }
 
-    return { oneToOne: 0, group: 0, request: 0 };
+    return { viewerId, counts: null };
   } catch (error) {
     if (isRedirectError(error)) throw error;
     console.error("getChatUnreadCountAction failed:");
-    return { oneToOne: 0, group: 0, request: 0 };
+    return { viewerId, counts: null };
   }
 }
 
