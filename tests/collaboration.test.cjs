@@ -44,9 +44,11 @@ function api(
   responses = [],
   authError,
   account = { _id: viewer, isTalent: true },
+  cacheFailure = false,
 ) {
   const calls = [];
   const logs = [];
+  const invalidations = [];
   let authCalls = 0;
   const transport = (method) => async (url, bodyOrConfig, config) => {
     const options = config || bodyOrConfig;
@@ -71,6 +73,10 @@ function api(
   const actions = load(
     "actions/collaboration.action.tsx",
     {
+      "next/cache": { revalidatePath(path, type) {
+        invalidations.push({ path, type });
+        if (cacheFailure) throw new Error("Cache unavailable");
+      } },
       "@/lib/utils/collaboration": utils,
       "@/lib/utils/collaboration-workflow": workflow,
       "@/lib/session": {
@@ -101,8 +107,31 @@ function api(
       },
     },
   );
-  return { actions, calls, logs, authCalls: () => authCalls };
+  return { actions, calls, logs, invalidations, authCalls: () => authCalls };
 }
+
+test("saved shortlist and finalist reviews invalidate every collaboration route before returning", async () => {
+  for (const action of ["SHORTLIST", "FINALIZED", "ACCEPT", "REJECT"]) {
+    const h = api([ok({ applicantStatus: action })]);
+    const result = await h.actions.reviewCollaborationApplicantAction(id, {
+      collaborationRoleId: role, applicantId: viewer, action,
+    });
+    assert.equal(result.status, "7400");
+    assert.deepEqual(h.invalidations, [{ path: "/(root)/collaboration", type: "layout" }]);
+    assert.equal(h.calls[0].method, "PATCH");
+  }
+  for (const reply of [{ status: "7401" }, new Error("offline")]) {
+    const h = api([reply]);
+    assert.notEqual((await h.actions.reviewCollaborationApplicantAction(id, {
+      collaborationRoleId: role, applicantId: viewer, action: "SHORTLIST",
+    })).status, "7400");
+    assert.equal(h.invalidations.length, 0);
+  }
+  const h = api([ok({})], undefined, undefined, true);
+  assert.equal((await h.actions.reviewCollaborationApplicantAction(id, {
+    collaborationRoleId: role, applicantId: viewer, action: "FINALIZED",
+  })).status, "7400", "A saved review must not become a failed write if cache refresh fails");
+});
 test("dashboard tabs match mobile endpoints and derive applicant identity from fresh auth", async () => {
   const h = api(Array.from({ length: 5 }, () => ok([])));
   for (const type of utils.collaborationTabs)

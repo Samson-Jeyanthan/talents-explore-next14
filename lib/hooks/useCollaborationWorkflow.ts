@@ -82,60 +82,63 @@ export function useWorkflowPages(
     },
     [identity],
   );
-  const load = useCallback(async (query: any, page = 1, replace = false) => {
-    const current = cursor.current;
-    if (!replace && current.busy) return;
-    if (replace) current.generation++;
-    const version = current.generation;
-    current.busy = true;
-    current.query = query;
-    current.failedPage = page;
-    setLoading(true);
-    setError("");
-    if (replace) {
-      setItems([]);
-      setHasMore(false);
-      current.page = 0;
-    }
-    try {
-      const result = await requestRef.current({
-        ...query,
-        pageNo: page,
-        pageSize: 20,
-      });
-      if (version !== current.generation) return;
-      if (result?.status !== "7400" || !Array.isArray(result.response))
-        throw new Error(
-          result?.message || "Unable to load results. Please try again.",
-        );
-      const rows = result.response;
-      setItems((previous) => {
-        const merged = new Map<string, any>();
-        for (const row of page > 1 ? previous : [])
-          merged.set(keyRef.current(row), row);
-        for (const row of rows) merged.set(keyRef.current(row), row);
-        return Array.from(merged.values());
-      });
-      current.page = page;
-      setHasMore(rows.length >= 20);
-    } catch (e) {
-      if (version === current.generation)
-        setError(
-          e instanceof Error
-            ? e.message
-            : "Unable to load results. Please try again.",
-        );
-    } finally {
-      if (version === current.generation) {
-        current.busy = false;
-        setLoading(false);
+  const load = useCallback(
+    async (query: any, page = 1, replace = false, refresh = false) => {
+      const current = cursor.current;
+      if (!replace && !refresh && current.busy) return;
+      if (replace || refresh) current.generation++;
+      const version = current.generation;
+      current.busy = true;
+      current.query = query;
+      current.failedPage = page;
+      setLoading(true);
+      setError("");
+      if (replace) {
+        setItems([]);
+        setHasMore(false);
+        current.page = 0;
       }
-    }
-  }, []);
+      try {
+        const result = await requestRef.current({
+          ...query,
+          pageNo: page,
+          pageSize: 20,
+        });
+        if (version !== current.generation) return;
+        if (result?.status !== "7400" || !Array.isArray(result.response))
+          throw new Error(
+            result?.message || "Unable to load results. Please try again.",
+          );
+        const rows = result.response;
+        setItems((previous) => {
+          const merged = new Map<string, any>();
+          for (const row of page > 1 ? previous : [])
+            merged.set(keyRef.current(row), row);
+          for (const row of rows) merged.set(keyRef.current(row), row);
+          return Array.from(merged.values());
+        });
+        current.page = page;
+        setHasMore(rows.length >= 20);
+      } catch (e) {
+        if (version === current.generation)
+          setError(
+            e instanceof Error
+              ? e.message
+              : "Unable to load results. Please try again.",
+          );
+      } finally {
+        if (version === current.generation) {
+          current.busy = false;
+          setLoading(false);
+        }
+      }
+    },
+    [],
+  );
   const apply = (query: any) => load(query, 1, true);
   const more = () => load(cursor.current.query, cursor.current.page + 1);
   const retry = () => load(cursor.current.query, cursor.current.failedPage);
-  const refresh = () => load(cursor.current.query, 1);
+  const refresh = () => load(cursor.current.query, 1, false, true);
   return {
     items,
     setItems,

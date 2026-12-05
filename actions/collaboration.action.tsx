@@ -4,6 +4,7 @@ import axios from "axios";
 import { getAuthHeaders as resolveSessionHeaders } from "@/lib/session";
 import { jwtDecode } from "jwt-decode";
 import { isRedirectError } from "next/dist/client/components/redirect";
+import { revalidatePath } from "next/cache";
 import {
   collaborationId as idValidation,
   collaborationListValidation,
@@ -532,6 +533,16 @@ export async function reviewCollaborationApplicantAction(
       },
     );
 
+    if (response.data?.status === SUCCESS_STATUS) {
+      try {
+        // Invalidate the list, role lists, applicant details and collaboration
+        // counts before browser Back can restore a pre-review route snapshot.
+        revalidatePath("/(root)/collaboration", "layout");
+      } catch {
+        // A cache refresh failure must never turn an accepted write into a failure.
+        console.error("Unable to refresh cached collaboration pages.");
+      }
+    }
     return response.data;
   } catch (error) {
     if (isRedirectError(error)) throw error;

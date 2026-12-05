@@ -326,6 +326,29 @@ test("load more retries the failed page, retains accepted rows and deduplicates 
   assert.equal(render().items.length, 21);
   assert.equal(render().hasMore, false);
 });
+test("a refresh after review supersedes pending reads so old statuses cannot restore review buttons", async () => {
+  for (const status of ["SHORTLISTED", "FINALIZED"]) {
+    const host = hooks();
+    const hook = load("lib/hooks/useCollaborationWorkflow.ts", { react: host.react });
+    const requests = [];
+    const initial = [{ _id: id, applicantStatus: "ACCEPTED", applicantType: "APPLIED" }];
+    const request = () => new Promise((resolve) => requests.push(resolve));
+    const render = () => host.render(() => hook.useWorkflowPages(id, initial, request, (row) => row._id));
+    const old = render().refresh();
+    render().setItems([{ ...initial[0], applicantStatus: status }]);
+    const current = render().refresh();
+    assert.equal(requests.length, 2, "A post-review refresh must not be skipped by an earlier read");
+    requests[1](ok([{ ...initial[0], applicantStatus: status }])); await current;
+    requests[0](ok(initial)); await old;
+    const application = render().items[0];
+    assert.equal(application.applicantStatus, status);
+    assert.equal(utils.reviewOptions(application).some((item) => item.action === "SHORTLIST"), false);
+    if (status === "FINALIZED")
+      assert.equal(utils.reviewOptions(application).some((item) => item.action === "FINALIZED"), false);
+    host.unmount();
+  }
+});
+
 test("changing filters invalidates late results and load more uses applied search", async () => {
   const host = hooks();
   const hook = load("lib/hooks/useCollaborationWorkflow.ts", {
