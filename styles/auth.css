@@ -9,6 +9,8 @@
   display: none;
   position: relative;
   min-width: 0;
+  /* The transparent artwork contains a white logo in both themes. */
+  background-color: #101012;
 }
 .auth-panel {
   display: flex;
