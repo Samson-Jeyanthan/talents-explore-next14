@@ -252,15 +252,6 @@ function CollaborationDetails({
           <h1 className="pt-5 text-3xl font-semibold text-light-900">
             {collaboration?.title || "Untitled collaboration"}
           </h1>
-          <p className="pt-3 text-sm text-light-500">
-            <LinkedText
-              text={
-                collaboration?.description ||
-                "No collaboration description provided yet."
-              }
-            />
-          </p>
-
           {collaboration?.poster?.url ? (
             <div className="mt-5 overflow-hidden rounded-[28px] bg-black">
               <Image
@@ -272,6 +263,14 @@ function CollaborationDetails({
               />
             </div>
           ) : null}
+          <p className="pt-3 text-sm text-light-500">
+            <LinkedText
+              text={
+                collaboration?.description ||
+                "No collaboration description provided yet."
+              }
+            />
+          </p>
 
           <div className="mt-5 grid gap-4 rounded-[28px] border border-dark-300 bg-dark-200 p-4 md:grid-cols-2 xl:grid-cols-4">
             <div>
