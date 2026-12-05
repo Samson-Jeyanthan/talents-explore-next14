@@ -66,14 +66,14 @@ const TagsAndOtherInfo = ({ postData }: Props) => {
         <div className="flex flex-col gap-2">
           <h2 className="font-medium text-light-900">Production Details</h2>
           {postData?.about?.productionName && (
-            <p className="flex gap-3 text-[13px] first-letter:capitalize">
-              <GiFilmStrip className="text-xl" />
+            <p className="flex gap-3 text-[13px] font-medium text-primary-500 first-letter:capitalize">
+              <GiFilmStrip className="shrink-0 text-xl text-light-500" />
               {postData?.about?.productionName}
             </p>
           )}{" "}
           {postData?.about?.productionDate && (
-            <p className="flex gap-3 text-[13px]">
-              <IoCalendar className="text-xl" />
+            <p className="flex gap-3 text-[13px] font-medium text-primary-500">
+              <IoCalendar className="shrink-0 text-xl text-light-500" />
               Production Date {getFormattedDate(postData?.about.productionDate)}
             </p>
           )}
@@ -88,7 +88,7 @@ const TagsAndOtherInfo = ({ postData }: Props) => {
               <Link
                 key={index}
                 href={`/profile/${tag?.userName}/${tag?._id}`}
-                className="hover:text-light-900"
+                className="break-all font-semibold text-primary-500 underline-offset-4 hover:underline focus-visible:underline"
               >
                 @{tag?.userName}
               </Link>
@@ -136,7 +136,7 @@ const TagsAndOtherInfo = ({ postData }: Props) => {
                       <Link
                         key={index}
                         href={`/profile/${tag?.userName}/${tag?._id}`}
-                        className="hover:text-light-900"
+                        className="break-all font-semibold text-primary-500 underline-offset-4 hover:underline focus-visible:underline"
                       >
                         @{tag?.userName}
                       </Link>
@@ -158,7 +158,7 @@ const TagsAndOtherInfo = ({ postData }: Props) => {
               return (
                 <p
                   key={index}
-                  className={`text-[13px] capitalize text-light-500 ${isLast ? `${index === 0 ? "pt-0" : "pt-3"}` : "border-b border-solid border-dark-300 py-3"} `}
+                  className={`text-[13px] font-medium capitalize text-primary-500 ${isLast ? `${index === 0 ? "pt-0" : "pt-3"}` : "border-b border-solid border-dark-300 py-3"} `}
                 >
                   {tool.toolName} - {tool.level}
                 </p>
