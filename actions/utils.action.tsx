@@ -221,29 +221,27 @@ export async function getStatesAction(country: string) {
   }
   try {
     const headers = await getAuthHeaders();
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/country/states/${encodeURIComponent(country)}`,
-      {
-        cache: "no-store",
-        headers,
-        signal: AbortSignal.timeout(15000),
-      },
-    );
-
-    if (!response.ok) {
-      return {
-        ...EMPTY_RESPONSE,
-        message: "Failed to fetch towns",
-      };
+    const signal = AbortSignal.timeout(15000);
+    // The form's legacy `state` field stores a town name. Current admin data
+    // stores towns as cities, including countries that have no state records.
+    for (const kind of ["cities", "states"]) {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BACKEND_URL}/country/${kind}/${encodeURIComponent(country.trim())}`,
+        { cache: "no-store", headers, signal },
+      );
+      // Older deployments only provided the states endpoint.
+      if (kind === "cities" && response.status === 404) continue;
+      if (!response.ok)
+        return { ...EMPTY_RESPONSE, message: "Failed to fetch towns" };
+      const data = await response.json();
+      if (data?.status !== "7400" || !Array.isArray(data.response))
+        return { ...EMPTY_RESPONSE, message: "Failed to fetch towns" };
+      if (kind === "cities" && data.response.length === 0) continue;
+      return { ...EMPTY_RESPONSE, ...data, response: data.response };
     }
-
-    const data = await response.json();
-    return {
-      ...EMPTY_RESPONSE,
-      ...data,
-      response: Array.isArray(data?.response) ? data.response : [],
-    };
+    return { ...EMPTY_RESPONSE, message: "Failed to fetch towns" };
   } catch (error) {
+    if (isRedirectError(error)) throw error;
     console.error(error);
     return {
       ...EMPTY_RESPONSE,

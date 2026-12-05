@@ -201,6 +201,13 @@ const CreatePostAboutForm = ({
           inputName="state"
           placeholder={townLoading ? "Loading towns..." : "Town"}
           options={stateOptions}
+          onValueChange={(town: string) =>
+            form.setValue("state", town, {
+              shouldDirty: true,
+              shouldTouch: true,
+              shouldValidate: true,
+            })
+          }
           disabled={!form.getValues("country") || townLoading || !!townError}
           dependentFieldPlaceholder="Please select country"
           dependentFieldValue={form.getValues("country") !== ""}

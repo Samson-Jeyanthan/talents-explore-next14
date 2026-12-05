@@ -211,7 +211,7 @@ const ParentCreatePostShareForm = ({
   async function fetchStates(country: string) {
     const request = ++townRequest.current;
     // resetField would restore an edited post's previous country's town.
-    form.setValue("state", "", { shouldDirty: true, shouldValidate: true });
+    form.setValue("state", "", { shouldDirty: true });
     setStateOptions([]);
     setTownError("");
     setTownLoading(Boolean(country));

@@ -26,6 +26,45 @@ const deferred = () => {
 };
 const success = (...names) => ({ status: "7400", response: names.map((state) => ({ state })) });
 
+test("Zimbabwe city records with no state produce real town options", () => {
+  const rows = [{ country: "zimbabwe", state: null, city: "Harare" },
+    { country: "zimbabwe", state: null, city: "Bulawayo" },
+    { city: "Harare" }, { city: "Town", state: "Province" }];
+  assert.deepEqual(plain(towns.townOptions(rows)), [
+    { _id: "Bulawayo", name: "Bulawayo" }, { _id: "Harare", name: "Harare" },
+    { _id: "Town", name: "Town" },
+  ]);
+});
+
+test("town lookup prefers cities, supports legacy countries and keeps failures retryable", async () => {
+  for (const first of ["towns", "empty", "missing", "offline", "malformed", "denied"]) {
+    const calls = [];
+    const actions = load("actions/utils.action.tsx", {
+      "@/lib/session": { getAuthHeaders: async () => ({ Authorization: "Bearer fresh" }) },
+      "next/dist/client/components/redirect": { isRedirectError: () => false },
+    }, {
+      process: { env: { NEXT_PUBLIC_BACKEND_URL: "https://api.test" } },
+      fetch: async (url, options) => {
+        calls.push({ url, options });
+        if (calls.length > 1) return { ok: true, json: async () => success("Legacy town") };
+        if (first === "offline") throw Error("offline");
+        return { ok: !["missing", "denied"].includes(first), status: first === "missing" ? 404 : first === "denied" ? 401 : 200,
+          json: async () => ({ status: "7400", response: first === "malformed" ? {} : first === "empty" ? [] : [{ city: "Harare", state: null }] }) };
+      },
+    });
+    const result = await actions.getStatesAction(" zimbabwe ");
+    assert.equal(calls[0].url, "https://api.test/country/cities/zimbabwe");
+    const fallback = ["empty", "missing"].includes(first);
+    assert.equal(calls.length, fallback ? 2 : 1);
+    if (fallback) {
+      assert.equal(calls[1].url, "https://api.test/country/states/zimbabwe");
+      assert.equal(result.response[0].state, "Legacy town");
+      assert.equal(calls[0].options.signal, calls[1].options.signal);
+    } else if (first === "towns") assert.equal(result.response[0].city, "Harare");
+    else assert.notEqual(result.status, "7400");
+  }
+});
+
 function formHarness({ saved = false } = {}) {
   const cells = [], cleanups = [], calls = [];
   let cursor = 0;
@@ -145,7 +184,7 @@ test("post town action encodes country names, uses fresh auth, and rejects blank
   assert.equal(calls.length, 0);
   const result = await actions.getStatesAction("Côte d'Ivoire");
   assert.equal(result.response[0].state, "Town");
-  assert.equal(calls[0].url, `https://api.test/country/states/${encodeURIComponent("Côte d'Ivoire")}`);
+  assert.equal(calls[0].url, `https://api.test/country/cities/${encodeURIComponent("Côte d'Ivoire")}`);
   assert.equal(calls[0].options.headers.Authorization, "Bearer fresh");
   assert.equal(calls[0].options.cache, "no-store");
   assert.ok(calls[0].options.signal);
