@@ -19,6 +19,7 @@ import { getCurrentChatUserAction } from "@/actions/chat.action";
 import { getPostVisibilityState } from "@/lib/utils/profilePrivacy";
 import { redirect } from "next/navigation";
 import { postDisplayMedia } from "@/lib/utils/post-media";
+import BackButton from "@/components/buttons/BackButton";
 
 export const revalidate = 1800;
 
@@ -73,6 +74,9 @@ async function Post({ params }: TPostURLProps) {
 
   return (
     <section className="container-wrapper mt-4 min-w-0 flex-col pb-6">
+      <div className="mb-4 w-full">
+        <BackButton />
+      </div>
       <section className="relative flex w-full min-w-0 flex-col items-center gap-3">
         <MoreDetailPostCarousel slides={media} options={OPTIONS} />
         <div className="relative mt-4 h-auto w-[95%] items-center justify-center lg:w-[90%]">

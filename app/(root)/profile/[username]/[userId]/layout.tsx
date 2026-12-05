@@ -13,6 +13,7 @@ import { TProfileURLProps } from "@/types/utils.types";
 import { getProfileTabs } from "@/lib/utils/profile-tabs";
 import { getUserPersonalInfoAction } from "@/actions/auth.action";
 import { canViewBooleanField, getProfileVisibilityState } from "@/lib/utils/profilePrivacy";
+import BackButton from "@/components/buttons/BackButton";
 
 export async function generateMetadata(
   { params }: TProfileURLProps,
@@ -70,6 +71,7 @@ async function layout({
 
   return (
     <main className="container-wrapper -mt-4 flex-col gap-6 pb-6">
+      <BackButton />
       <ProfileCover
         coverPhoto={userData?.personalInfo?.coverImage}
         isTalent={isTalent}
