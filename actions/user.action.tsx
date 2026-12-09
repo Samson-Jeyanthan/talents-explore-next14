@@ -81,7 +81,7 @@ export async function fetchUserDataAction(userId: string, viewerId: string) {
   if (token) {
     if (resolvedViewerId === userId) {
       // If the viewer is the same as the userId, fetch personal info
-      res = await getUserPersonalInfoAction(token);
+      res = await getUserPersonalInfoAction("");
     } else {
       // If the viewer is different, fetch public info
       console.log(

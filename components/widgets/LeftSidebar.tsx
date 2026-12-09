@@ -10,13 +10,12 @@ import { Button } from "../ui/button";
 import { INITIAL_USER, useUserContext } from "@/context/AuthProvider";
 import { logoutAction } from "@/actions/auth.action";
 import { handleClearStorage } from "@/lib/functions/auth.functions";
-import { CategoriesSelectionModal, UploadDrawer } from "../modals";
+import { UploadDrawer } from "../modals";
 
 const LeftSidebar = () => {
   const { user, setUser } = useUserContext();
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   const handleLogoutClick = async () => {
     await logoutAction(user.currentUserId);
@@ -28,8 +27,6 @@ const LeftSidebar = () => {
   const handleNonLinkClick = (name: string) => {
     if (name === "Upload") {
       setDrawerOpen(true);
-    } else if (name === "Categories") {
-      setCategoriesOpen(true);
     }
   };
 
@@ -55,6 +52,10 @@ const LeftSidebar = () => {
             {SIDEBAR_ITEMS.filter(
               (item) => item.name !== "Collaboration" || user.isTalent === true,
             ).map((item, index) => {
+              const href =
+                item.name === "Profile" && user.currentUserId && user.username
+                  ? `/profile/${encodeURIComponent(user.username)}/${user.currentUserId}`
+                  : item.path;
               const isActive =
                 pathname === item.path || pathname.includes(item.path);
               const isUpload =
@@ -64,7 +65,7 @@ const LeftSidebar = () => {
                 <li key={index}>
                   {item.isLink ? (
                     <Link
-                      href={item.path}
+                      href={href}
                       className={`${isActive ? "bg-dark-250 fill-light-900 text-light-900" : ""} leftsidebar-link w-full `}
                     >
                       <item.icon width="19px" height="19px" />
@@ -95,11 +96,6 @@ const LeftSidebar = () => {
           </Button>
         </div>
       </aside>
-
-      <CategoriesSelectionModal
-        isOpen={categoriesOpen}
-        onClose={() => setCategoriesOpen(false)}
-      />
 
       <UploadDrawer open={drawerOpen} setOpen={setDrawerOpen} />
     </>

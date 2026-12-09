@@ -30,6 +30,21 @@ export async function getCurrentSessionUserAction() {
   return getUserPersonalInfoAction("");
 }
 
+// Called by an open tab before the access token expires. Never return tokens to the browser.
+export async function keepSessionFreshAction(): Promise<boolean> {
+  if (!(await session.getRefreshToken())) return false;
+  if (!(await session.isAccessTokenExpired())) return true;
+
+  try {
+    const result = await session.refreshSession();
+    if (result.ok) return true;
+    if (result.invalid) await session.clearSession();
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function resolveViewerIdAction() {
   const accessToken = await session.getSession();
 

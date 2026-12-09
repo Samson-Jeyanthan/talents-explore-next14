@@ -183,10 +183,9 @@ async function doRefresh(
         response.status,
         body?.message,
       );
-      // The backend answers 500 {"message":"invalid_grant"} for a bad/used refresh token.
-      const invalid =
-        [400, 401, 403].includes(response.status) ||
-        body?.message === "invalid_grant";
+      // The backend also uses 500 invalid_grant for internal failures. Keep the
+      // session on 5xx so a temporary outage cannot sign the user out.
+      const invalid = [400, 401, 403].includes(response.status);
       return { ok: false, invalid };
     }
 
@@ -349,6 +348,45 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
     "Content-Type": "application/json",
     Authorization: `Bearer ${resolved.accessToken}`,
   };
+}
+
+// Retry an authenticated request once when the backend rejects the access token early.
+// Callers must only pass replayable bodies (for example JSON strings).
+export async function fetchWithAuthRetry(
+  input: string,
+  init: NonNullable<Parameters<typeof fetch>[1]> = {},
+): Promise<Response> {
+  const authHeaders = await getAuthHeaders();
+  const request = () =>
+    fetch(input, {
+      ...init,
+      headers: { ...authHeaders, ...init.headers },
+    });
+  const response = await request();
+  if (response.status !== 401) return response;
+
+  if (!(await canWriteCookies())) {
+    const path = (await headers()).get("x-pathname") ?? "/home";
+    redirect(`/api/auth/refresh?next=${encodeURIComponent(path)}`);
+  }
+
+  const refreshed = await refreshSession();
+  if (!refreshed.ok) {
+    if (refreshed.invalid) {
+      await clearSession();
+      redirect("/sign-in");
+    }
+    throw new Error("Your session could not be refreshed. Please try again.");
+  }
+
+  return fetch(input, {
+    ...init,
+    headers: {
+      ...authHeaders,
+      ...init.headers,
+      Authorization: `Bearer ${refreshed.accessToken}`,
+    },
+  });
 }
 
 export async function storeIsAbout(isAbout: boolean): Promise<void> {

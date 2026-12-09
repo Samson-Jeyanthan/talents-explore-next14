@@ -1,7 +1,6 @@
 import React from "react";
 import { IconType } from "react-icons/lib";
 import {
-  CategoriesIcon,
   CommunityIcon,
   ExploreIcon,
   FacebookIcon,
@@ -14,6 +13,7 @@ import {
   SettingsIcon,
   ShareFeedIcon,
   UploadIcon,
+  UserIcon,
   WarningIcon,
 } from "@/public/assets/svgs";
 import { ITab, TConvertedSvgJsxProps } from "@/types/utils.types";
@@ -101,10 +101,10 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     isLink: true,
   },
   {
-    icon: CategoriesIcon,
-    path: "",
-    name: "Categories",
-    isLink: false,
+    icon: UserIcon,
+    path: "/profile",
+    name: "Profile",
+    isLink: true,
   },
   {
     icon: SettingsIcon,

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { IPost } from "@/types/post.types";
 import { getUserPersonalInfoAction } from "./auth.action";
-import { getAuthHeaders, getSession } from "@/lib/session";
+import { fetchWithAuthRetry, getAuthHeaders, getSession } from "@/lib/session";
 import { resolveViewerIdAction } from "./tokenAndHeaders.action";
 import { isRedirectError } from "next/dist/client/components/redirect";
 import { postUpdateValidation } from "@/lib/validations/postUpdate.validation";
@@ -370,7 +370,6 @@ export async function getAllPostsAction(
 ): Promise<IPost[] | TPostActionError> {
   try {
     const viewerId = await resolveViewerIdAction();
-    const accessToken = await getSession();
 
     if (!viewerId) {
       return {
@@ -379,13 +378,10 @@ export async function getAllPostsAction(
       };
     }
 
-    const response = await fetch(
+    const response = await fetchWithAuthRetry(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/feeds/home?viewUserId=${viewerId}&userId=${viewerId}&pageNo=${pageNo}&pageSize=${pageSize}`,
       {
         cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
       },
     );
 
@@ -423,7 +419,6 @@ export async function getAllSharesAction(
 ): Promise<IPost[] | TPostActionError> {
   try {
     const viewerId = await resolveViewerIdAction();
-    const accessToken = await getSession();
 
     if (!viewerId) {
       return {
@@ -432,13 +427,10 @@ export async function getAllSharesAction(
       };
     }
 
-    const response = await fetch(
+    const response = await fetchWithAuthRetry(
       `${process.env.NEXT_PUBLIC_BACKEND_URL}/feeds/sharelinks?viewUserId=${viewerId}&userId=${viewerId}&pageNo=${pageNo}&pageSize=${pageSize}`,
       {
         cache: "no-store",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
       },
     );
 

@@ -1,6 +1,9 @@
 "use client";
 
-import { getCurrentSessionUserAction } from "@/actions/session.action";
+import {
+  getCurrentSessionUserAction,
+  keepSessionFreshAction,
+} from "@/actions/session.action";
 import { IContextType, ICurrentUser } from "@/types/auth.types";
 import React, {
   createContext,
@@ -144,8 +147,14 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     };
     window.addEventListener?.("storage", onSessionChange);
     window.addEventListener?.("focus", onFocus);
+    const refreshInterval = window.setInterval(() => {
+      if (currentUser.current.currentUserId && !document.hidden) {
+        keepSessionFreshAction().catch(() => {});
+      }
+    }, 60_000);
     return () => {
       lifecycle.current++;
+      window.clearInterval(refreshInterval);
       window.removeEventListener?.("storage", onSessionChange);
       window.removeEventListener?.("focus", onFocus);
     };

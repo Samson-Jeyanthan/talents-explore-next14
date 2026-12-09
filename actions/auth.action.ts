@@ -5,6 +5,7 @@ import { resetPasswordRequestValidation } from "@/lib/validations/password.valid
 import {
   createSession,
   getAuthHeaders,
+  fetchWithAuthRetry,
   getRefreshToken,
   getSession,
 } from "@/lib/session";
@@ -352,24 +353,18 @@ export async function resetPasswordAction(formData: unknown) {
 }
 
 export async function getUserPersonalInfoAction(token: string | undefined) {
-  let headers = {};
-  if (token === undefined || token === "") {
-    headers = await getAuthHeaders();
-  }
   try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/user/`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-        headers:
-          token === undefined || token === ""
-            ? headers
-            : {
-                Authorization: `Bearer ${token}`,
-              },
-      },
-    );
+    const url = `${process.env.NEXT_PUBLIC_BACKEND_URL}/user/`;
+    const options = {
+      cache: "no-store" as const,
+      signal: AbortSignal.timeout(15000),
+    };
+    const response = token
+      ? await fetch(url, {
+          ...options,
+          headers: { Authorization: `Bearer ${token}` },
+        })
+      : await fetchWithAuthRetry(url, options);
     const res = await response.json();
 
     return res;
