@@ -42,6 +42,7 @@ import PromotionRequests from "./PromotionRequests";
 import SupportFeedback from "./SupportFeedback";
 import AppearanceSettings from "@/components/options/AppearanceSettings";
 import BrowserPushSettings from "./BrowserPushSettings";
+import ConfirmLogoutButton from "@/components/widgets/ConfirmLogoutButton";
 import { privacyBoolean, socialLinkType, socialLinkVisible } from "@/lib/utils/profilePrivacy";
 
 type Props = {
@@ -1089,13 +1090,12 @@ function SettingsScreen({
 
         <SectionBlock title="Session">
           <div className="flex flex-wrap gap-3">
-            <Button
-              type="button"
+            <ConfirmLogoutButton
               className="rounded-full bg-dark-200 text-light-900 hover:bg-dark-300"
-              onClick={runSignedOutRedirect}
+              onConfirm={runSignedOutRedirect}
             >
               Logout
-            </Button>
+            </ConfirmLogoutButton>
           </div>
         </SectionBlock>
       </div>

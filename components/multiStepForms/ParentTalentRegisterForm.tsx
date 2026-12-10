@@ -39,6 +39,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { uploadFileToStorage, type UploadedFile } from "@/lib/utils/uploadFile";
 import { editUserProfessionalInfoAction } from "@/actions/user.action";
+import ConfirmLogoutButton from "@/components/widgets/ConfirmLogoutButton";
 
 interface Props {
   langData: any;
@@ -336,14 +337,13 @@ const ParentTalentRegisterForm = ({ langData }: Props) => {
                 >
                   Skip
                 </button>
-                <button
-                  type="button"
-                  aria-label="Sign out"
-                  className="flex-center cursor-pointer rounded-full border border-light-500 p-2 text-light-500 hover:text-light-850"
-                  onClick={handleLogoutClick}
+                <ConfirmLogoutButton
+                  ariaLabel="Sign out"
+                  className="flex-center h-auto cursor-pointer rounded-full border border-light-500 bg-transparent p-2 text-light-500 hover:bg-transparent hover:text-light-850"
+                  onConfirm={handleLogoutClick}
                 >
                   <AiOutlineLogout className="text-lg" />
-                </button>
+                </ConfirmLogoutButton>
               </div>
             </header>
 
