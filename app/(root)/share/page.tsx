@@ -6,7 +6,7 @@ import {
 import { ParentCreatePostShareForm } from "@/components/multiStepForms";
 const Share = async () => {
   const langData = await getLanguagesAction();
-  const mainCategoryData = await getMainCategoriesAction();
+  const mainCategoryData = await getMainCategoriesAction(true);
   const countryData = await getCountriesAction();
 
   return (

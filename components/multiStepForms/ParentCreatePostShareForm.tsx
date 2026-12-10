@@ -174,7 +174,10 @@ const ParentCreatePostShareForm = ({
     setSubCategoryOptions([]);
     setSkillOptions([]);
     try {
-      const res = await getSubCategoriesAction(mainCategory);
+      const res = await getSubCategoriesAction(
+        mainCategory,
+        formType === "SHARELINK",
+      );
       setSubCategoryOptions(
         (res?.response || []).map((item: any) => ({
           _id: item._id,
@@ -192,7 +195,10 @@ const ParentCreatePostShareForm = ({
     form.setValue("skillLevel", null);
     setSkillOptions([]);
     try {
-      const res = await getSkillsAction(subCategory);
+      const res = await getSkillsAction(
+        subCategory,
+        formType === "SHARELINK",
+      );
       const nextSkillOptions = (res?.response || []).map((item: any) => ({
         _id: item._id,
         name: item.name,

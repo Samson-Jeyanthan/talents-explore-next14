@@ -40,13 +40,16 @@ export default async function PostEditorPage({
     states,
   ] = await Promise.all([
     getLanguagesAction(),
-    getMainCategoriesAction(),
+    getMainCategoriesAction(formType === "SHARELINK"),
     getCountriesAction(),
     post.about?.mainCategoryId
-      ? getSubCategoriesAction(post.about.mainCategoryId)
+      ? getSubCategoriesAction(
+          post.about.mainCategoryId,
+          formType === "SHARELINK",
+        )
       : null,
     post.about?.subCategoryId
-      ? getSkillsAction(post.about.subCategoryId)
+      ? getSkillsAction(post.about.subCategoryId, formType === "SHARELINK")
       : null,
     post.about?.country ? getStatesAction(post.about.country) : null,
   ]);

@@ -83,11 +83,11 @@ export async function getProfessionsAction() {
   }
 }
 
-export async function getMainCategoriesAction() {
+export async function getMainCategoriesAction(shared = false) {
   try {
     const headers = await getAuthHeaders();
     const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/category/mainCategory`,
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/category/mainCategory${shared ? "/shared" : ""}`,
       {
         cache: "no-store",
         headers,
@@ -108,6 +108,7 @@ export async function getMainCategoriesAction() {
       response: Array.isArray(data?.response) ? data.response : [],
     };
   } catch (error) {
+    if (isRedirectError(error)) throw error;
     console.error(error);
     return {
       ...EMPTY_RESPONSE,
@@ -116,11 +117,14 @@ export async function getMainCategoriesAction() {
   }
 }
 
-export async function getSubCategoriesAction(mainCategoryId: string) {
+export async function getSubCategoriesAction(
+  mainCategoryId: string,
+  shared = false,
+) {
   try {
     const headers = await getAuthHeaders();
     const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/category/subCategory/${mainCategoryId}`,
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/category/subCategory/${shared ? "shared/" : ""}${encodeURIComponent(mainCategoryId)}`,
       {
         cache: "no-store",
         headers,
@@ -141,6 +145,7 @@ export async function getSubCategoriesAction(mainCategoryId: string) {
       response: Array.isArray(data?.response) ? data.response : [],
     };
   } catch (error) {
+    if (isRedirectError(error)) throw error;
     console.error(error);
     return {
       ...EMPTY_RESPONSE,
@@ -149,11 +154,11 @@ export async function getSubCategoriesAction(mainCategoryId: string) {
   }
 }
 
-export async function getSkillsAction(subCategoryId: string) {
+export async function getSkillsAction(subCategoryId: string, shared = false) {
   try {
     const headers = await getAuthHeaders();
     const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BACKEND_URL}/category/skill/${subCategoryId}`,
+      `${process.env.NEXT_PUBLIC_BACKEND_URL}/category/skill/${shared ? "shared/" : ""}${encodeURIComponent(subCategoryId)}`,
       {
         cache: "no-store",
         headers,
@@ -174,6 +179,7 @@ export async function getSkillsAction(subCategoryId: string) {
       response: Array.isArray(data?.response) ? data.response : [],
     };
   } catch (error) {
+    if (isRedirectError(error)) throw error;
     console.error(error);
     return {
       ...EMPTY_RESPONSE,
