@@ -43,4 +43,9 @@ export const PUBLIC_SITE_LINKS = [
     href: "/delete-account",
     description: "Verify your account and confirm permanent account deletion.",
   },
+  {
+    title: "Build an App",
+    href: "/build-with-us",
+    description: "Contact us about building an app like Talents Explore.",
+  },
 ] as const;

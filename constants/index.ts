@@ -17,7 +17,7 @@ import {
   WarningIcon,
 } from "@/public/assets/svgs";
 import { ITab, TConvertedSvgJsxProps } from "@/types/utils.types";
-import { AiOutlineLink } from "react-icons/ai";
+import { AiOutlineLink, AiOutlineMail } from "react-icons/ai";
 import { MdDelete, MdModeEdit } from "react-icons/md";
 
 export const LEVEL_VALUES = [
@@ -110,6 +110,12 @@ export const SIDEBAR_ITEMS: SidebarItem[] = [
     icon: SettingsIcon,
     path: "/settings",
     name: "Settings",
+    isLink: true,
+  },
+  {
+    icon: AiOutlineMail,
+    path: "/build-with-us",
+    name: "Build an App",
     isLink: true,
   },
 ];
@@ -276,6 +282,10 @@ export const FOOTER_LINKS: IFooterLinks[] = [
   {
     name: "Delete Account",
     path: "/delete-account",
+  },
+  {
+    name: "Build an App",
+    path: "/build-with-us",
   },
 ];
 
