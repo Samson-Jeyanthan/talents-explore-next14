@@ -1,18 +1,15 @@
 import React from "react";
 import { getAllSharesAction } from "@/actions/post.action";
-import { RightSidebar } from "@/components/widgets";
 import { redirect } from "next/navigation";
 import Feed from "./feed";
 import { SHARE_PAGE_SIZE } from "@/lib/utils/categoryFeed";
 
 function FeedShell({ children }: { children: React.ReactNode }) {
   return (
-    <section className="flex w-full min-w-0 items-start justify-between gap-2 overflow-x-clip">
-      <div className="flex-center w-full min-w-0 px-3 pt-8 sm:px-4">
+    <section className="w-full min-w-0 overflow-x-clip">
+      <div className="mx-auto w-full min-w-0 max-w-[1500px] px-3 pt-8 sm:px-6 lg:px-8">
         {children}
       </div>
-
-      <RightSidebar />
     </section>
   );
 }
@@ -25,7 +22,7 @@ function FeedMessage({
   retry?: boolean;
 }) {
   return (
-    <div className="w-full max-w-xl rounded-[28px] border-2 border-dark-300 bg-dark-250 p-6 text-sm text-light-700">
+    <div className="mx-auto w-full max-w-3xl rounded-[28px] border-2 border-dark-300 bg-dark-250 p-6 text-sm text-light-700">
       {message}
       {retry && (
         <a href="/share-feed" className="mt-3 block text-primary-500">

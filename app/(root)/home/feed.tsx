@@ -18,6 +18,7 @@ export default function Feed({ initialPosts }: { initialPosts: IPost[] }) {
       pageSize={PAGE_SIZE}
       loadPage={loadPage}
       emptyMessage="No posts found in your home feed yet."
+      wide
     />
   );
 }

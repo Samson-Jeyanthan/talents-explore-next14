@@ -10,6 +10,9 @@
   --slide-spacing: 1rem;
   --slide-size: 100%;
 }
+.feed-wide .pf-embla {
+  max-width: 100%;
+}
 .pf-embla__viewport {
   overflow: hidden;
 }

@@ -11,6 +11,7 @@ type Props = {
   pageSize: number;
   loadPage: (page: number) => Promise<FeedPageResult<IPost>>;
   emptyMessage: string;
+  wide?: boolean;
 };
 
 export default function PaginatedPostFeed({
@@ -18,6 +19,7 @@ export default function PaginatedPostFeed({
   pageSize,
   loadPage,
   emptyMessage,
+  wide = false,
 }: Props) {
   const controller = useRef<FeedPagination<IPost>>();
   if (!controller.current)
@@ -65,7 +67,7 @@ export default function PaginatedPostFeed({
     return () => observer.disconnect();
   }, [state.hasMore, state.loading, state.error, loadMore]);
   return (
-    <div className="flex w-full max-w-xl flex-col gap-4 pb-8">
+    <div className={wide ? "feed-wide mx-auto flex w-full max-w-5xl flex-col gap-5 pb-8" : "flex w-full max-w-xl flex-col gap-4 pb-8"}>
       {state.items.map((post, index) => (
         <PostCard key={post._id} postFeedCard={post} index={index} />
       ))}

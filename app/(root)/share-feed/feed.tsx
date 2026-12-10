@@ -17,6 +17,7 @@ export default function Feed({ initialPosts }: { initialPosts: IPost[] }) {
       pageSize={SHARE_PAGE_SIZE}
       loadPage={loadPage}
       emptyMessage="No shared content found."
+      wide
     />
   );
 }
