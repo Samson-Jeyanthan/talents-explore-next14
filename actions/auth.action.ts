@@ -369,6 +369,7 @@ export async function getUserPersonalInfoAction(token: string | undefined) {
 
     return res;
   } catch (error: any) {
+    if (isRedirectError(error)) throw error;
     console.error(
       "getUserPersonalInfoAction: //",
       error.response?.data || error.message,

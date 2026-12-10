@@ -90,8 +90,9 @@ export async function GET(request: NextRequest) {
     await clearSession();
   } else {
     const retryPath = `/api/auth/refresh?next=${encodeURIComponent(destination)}`;
+    const signInPath = `/sign-in?next=${encodeURIComponent(destination)}`;
     return new NextResponse(
-      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session temporarily unavailable</title></head><body style="font-family:system-ui;background:#111827;color:#f9fafb;padding:3rem;line-height:1.6"><main style="max-width:36rem;margin:auto"><h1>Unable to refresh your session right now</h1><p>Your session has been kept. Please try again in a moment.</p><a style="color:#67e8f9" href="${retryPath}">Try again</a></main></body></html>`,
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Session temporarily unavailable</title></head><body style="font-family:system-ui;background:#111827;color:#f9fafb;padding:3rem;line-height:1.6"><main style="max-width:36rem;margin:auto"><h1>Unable to refresh your session right now</h1><p>Your session has been kept. Please try again in a moment. If this continues, sign in again.</p><p><a style="color:#67e8f9" href="${retryPath}">Try again</a></p><p><a style="color:#67e8f9" href="${signInPath}">Sign in again</a></p></main></body></html>`,
       {
         status: 503,
         headers: {
